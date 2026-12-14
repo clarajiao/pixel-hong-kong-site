@@ -67,11 +67,12 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
     return [metres,mat,Math.floor(seed*47)%16];
   }
   for(const [kind,recs] of Object.entries(data.layers)){
-    for(const [sym,ints,measured,terminal] of recs){
+    for(const [sym,ints,measured,terminal,roofPlan] of recs){
       const curves=ints.map(row=>Float32Array.from(row,(n,i)=>n*unit+(i%2?oy:ox))),box=bounds(curves[0]),seed=hash(box[0]*4,box[1]*4,31);
-      const item={sym,curves,box:[...box],seed,terminal};
+      const item={sym,curves,box:[...box],seed,terminal,roofPlan};
       if(kind==='build'||kind==='pod'){
         [item.m,item.skin,item.roof]=classify(kind,curves[0],box,seed,measured);
+        if(roofPlan?.[0]==='yeung')item.skin=9;
         item.rise=item.m*vertical;item.box[1]-=item.rise+2;item.box[2]+=3;item.foot=box[3];
       }
       put(kind,item,item.box);
@@ -153,6 +154,135 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
     }
     ctx.restore();
   }
+  // The campus roof survey uses the axes of the main wings. Distances here are
+  // measured on the orthophoto grid (4 pixels per map unit), before extrusion.
+  function academicRoof(ctx){
+    ctx.translate(-12.5,-12.5);
+    ctx.scale(.25,.25);
+    ctx.transform(1,.707,-1,.762,175,157);
+    function panel(x,y,w,h,fill,border){
+      ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);
+      if(border){ctx.strokeStyle=border;ctx.lineWidth=.9;ctx.strokeRect(x,y,w,h);}
+    }
+    function face(points,color){
+      trace(ctx,[points],true);ctx.fillStyle=color;ctx.fill();
+    }
+    function plant(x,y,w,h,fan){
+      panel(x+1.8,y+2.8,w,h,'#58686b');
+      panel(x,y,w,h,'#c4c8bb','#6c7976');
+      panel(x+.7,y+.7,w-1.4,1.1,'#f0ead7');
+      if(fan){
+        const radius=Math.min(w,h)*.32;
+        ctx.beginPath();ctx.arc(x+w/2,y+h/2,radius,0,Math.PI*2);
+        ctx.fillStyle='#778a89';ctx.fill();ctx.strokeStyle='#e1dfcd';ctx.stroke();
+        line(ctx,x+w/2-radius,y+h/2,x+w/2+radius,y+h/2,'#a9b5ab',.8);
+        line(ctx,x+w/2,y+h/2-radius,x+w/2,y+h/2+radius,'#b8c1b7',.65);
+      }else{
+        for(let k=2;k<w-1;k+=2.4)line(ctx,x+k,y+1.8,x+k,y+h-1,'#98a499',.55);
+      }
+    }
+    function raisedDeck(x,y,w,h,elevation){
+      // A vertical rise in this orthographic view lifts both local axes equally.
+      const e=elevation;
+      face([x+w,y,x+w,y+h,x+w-e,y+h-e,x+w-e,y-e],'#8b9692');
+      face([x,y+h,x+w,y+h,x+w-e,y+h-e,x-e,y+h-e],'#b6b7a7');
+      panel(x-e,y-e,w,h,'#e6e2cd','#9da395');
+      line(ctx,x-e+1,y-e+1,x+w-e-1,y-e+1,'#fff1d4',1.2);
+      for(let v=y+15;v<y+h-2;v+=15)line(ctx,x-e+1,v-e,x+w-e-1,v-e,'#c6c8b5',.7);
+    }
+    panel(-180,-210,890,570,'#758988');
+    for(let u=-38;u<540;u+=61){
+      for(const [v,h] of [[-141,47],[83,48]]){
+        panel(u,v,58,h,'#889997','#677e7e');
+        panel(u+2,v+2,54,h-4,'#899b99','#aebbb0');
+        for(let i=9;i<54;i+=9)line(ctx,u+i,v+3,u+i,v+h-2,'#80918e',.55);
+      }
+    }
+    // Continuous upper decks and the five square roof bays seen on the aerial.
+    panel(-47,-92,576,176,'#bebdb0');
+    for(const [u,v,light] of [[0,0,'#b7c9bf'],[123,1,'#a6b9b7'],[245,1,'#bbc9bf'],[367,3,'#d3c1a2'],[491,4,'#94aaa5']]){
+      panel(u-38,v-82,83,37,'#c9c9ba','#89928c');
+      panel(u-34,v-73,68,6,'#9fa8a1');
+      panel(u-39,v-48,83,17,'#eee7cd','#a6a99a');
+      panel(u-41,v-28,87,61,'#e6e2ce','#a1a89e');
+      panel(u-38,v-25,81,56,'#566c71');
+      face([u-38,v-25,u+43,v-25,u+36,v-18,u-31,v-18],'#576d70');
+      face([u-38,v-25,u-31,v-18,u-31,v+24,u-38,v+31],'#617577');
+      panel(u-31,v-18,67,42,'#8e9f98');
+      panel(u-17,v-15,37,34,'#5f7475','#b7c0ad');
+      const peak=[u+1,v-4];
+      face([u-15,v-13,u+18,v-13,...peak],light);
+      face([u+18,v-13,u+18,v+16,...peak],'#91aba8');
+      face([u+18,v+16,u-15,v+16,...peak],'#6e9096');
+      face([u-15,v+16,u-15,v-13,...peak],'#bdc9b8');
+      for(const [px,py] of [[-15,-13],[18,-13],[18,16],[-15,16]])line(ctx,...peak,u+px,v+py,'#d4dfcc',.74);
+      for(const a of [.33,.66]){
+        line(ctx,u-15+a*16,v-13+a*9,u+18-a*17,v-13+a*9,'#8fa4a0',.55);
+        line(ctx,u+18-a*17,v-13+a*9,u+18-a*17,v+16-a*20,'#708c8f',.55);
+      }
+      panel(u-38,v+35,81,11,'#d4d5c2','#9aa39a');
+      panel(u-36,v+52,73,25,'#97a39c');
+      for(let j=0;j<3;j++)plant(u-29+j*21,v+56,17,8,false);
+    }
+    // Long access roofs, drainage edges and adjacent plant strips.
+    for(const [u,start,end,units] of [[64,-137,134,[-46,19,46]],[186,-137,133,[-72,-53,-35,-15,9,31,53]],[305,-112,130,[-60,-38,40]],[423,-138,281,[-51,-28,13,41,65,124,153,180]]]){
+      panel(u-20,start,45,end-start,'#b2b5a7','#818e88');
+      panel(u-15,start+3,19,end-start-8,'#d4d4bf');
+      raisedDeck(u+5,start+4,17,end-start-8,3);
+      for(const v of units)plant(u-14,v,11,14,true);
+      line(ctx,u-17,start+7,u-17,end-5,'#eff0d8',1.35);
+      line(ctx,u-1,start+8,u-1,end-7,'#808f86',1.6);
+      line(ctx,u-2,start+8,u-2,end-7,'#d8daca',1.1);
+    }
+    // The south-west service wing turns below the last row of roof bays.
+    panel(443,174,81,102,'#b3b7a8','#768681');
+    panel(447,178,69,12,'#d9d7bd');
+    for(const [x,y,w,h] of [[448,201,23,12],[454,221,19,13],[448,249,17,11],[486,206,21,15],[493,233,16,15],[482,256,21,13]])plant(x,y,w,h,true);
+    line(ctx,477,191,477,268,'#ece5ce',2);
+    line(ctx,477,267,506,267,'#ece5ce',2);
+  }
+  const bareMaterials=new WeakMap();
+  function bareMaterial(roof){
+    if(!bareMaterials.has(roof)){
+      const size=Math.max(8,Math.floor(roof.width*.25)),tile=makeCanvas(size,size);
+      tile.getContext('2d').drawImage(roof,roof.width*.37,roof.height*.38,size,size,0,0,size,size);
+      bareMaterials.set(roof,tile);
+    }
+    return bareMaterials.get(roof);
+  }
+  function campusRoof(ctx,obj,roof){
+    const [left,top,right,bottom]=bounds(obj.curves[0]);
+    ctx.save();ctx.clip('evenodd');ctx.translate(left,top-obj.rise);
+    if(obj.roofPlan[0]==='yeung'){
+      ctx.save();academicRoof(ctx);ctx.restore();
+      const stone=bareMaterial(motifs.roof[5]),ratio=9.75/stone.width;
+      ctx.save();ctx.scale(ratio,ratio);ctx.globalCompositeOperation='soft-light';
+      ctx.globalAlpha=.46;ctx.fillStyle=texture(ctx,stone);
+      ctx.fillRect(0,0,(right-left)/ratio,(bottom-top)/ratio);ctx.restore();
+    }else{
+      const [,x,y,angle,scale]=obj.roofPlan;
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      // Repeat only bare surface material. Equipment belongs to the building.
+      const bare=bareMaterial(roof),ratio=9.75/bare.width;
+      const reach=Math.hypot(right-left,bottom-top)/ratio;
+      ctx.save();ctx.scale(ratio,ratio);ctx.fillStyle=texture(ctx,bare);
+      ctx.fillRect(-reach,-reach,2*reach,2*reach);ctx.restore();
+      ctx.scale(scale,scale);
+      ctx.fillStyle='#9b9c8e';ctx.fillRect(-5.4,-2.2,10.8,5.4);
+      ctx.fillStyle='#c4c6b7';ctx.fillRect(-5.6,-2.9,6,4.3);
+      ctx.strokeStyle='#7d8b87';ctx.lineWidth=.24;ctx.strokeRect(-5.6,-2.9,6,4.3);
+      line(ctx,-5.3,-2.6,.1,-2.6,'#e9e7d4',.32);
+      for(const x of [1.4,3.6]){
+        ctx.fillStyle='#d7d8c7';ctx.fillRect(x,-2.2,1.85,2.4);
+        ctx.beginPath();ctx.arc(x+.92,-1.05,.62,0,Math.PI*2);ctx.fillStyle='#7e9190';ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.translate(-left,obj.rise-top);
+    trace(ctx,obj.curves,true,obj.rise);
+    ctx.lineWidth=1.15;ctx.strokeStyle='#e9e3cb';ctx.stroke();
+    ctx.restore();
+  }
   function building(ctx,obj,quality){
     const r=obj.curves[0],rise=obj.rise;let signed=0;
     for(let i=0;i<r.length;i+=2){let j=(i+2)%r.length;signed+=r[i]*r[j+1]-r[j]*r[i+1];}
@@ -201,6 +331,7 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
     }
     trace(ctx,obj.curves,true,rise);ctx.fillStyle='#e7ddc2';ctx.fill('evenodd');
     if(obj.terminal)terminalRoof(ctx,obj);
+    else if(obj.roofPlan)campusRoof(ctx,obj,roof);
     else if(quality>.34){
       ctx.save();ctx.clip('evenodd');let rbox=bounds(r),pat=texture(ctx,roof);ctx.translate(rbox[0],rbox[1]-rise);
       let a=39/roof.width;ctx.scale(a,a);ctx.fillStyle=pat;ctx.fillRect(0,0,(rbox[2]-rbox[0])/a+.1,(rbox[3]-rbox[1])/a+.1);ctx.restore();

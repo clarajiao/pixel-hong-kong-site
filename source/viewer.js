@@ -317,3 +317,8 @@ atlas.addEventListener('keydown',e=>{
   else if(e.key==='Escape')clearSelected();
 });
 new ResizeObserver(resize).observe(atlas);resize();
+const linkedPlace=new URLSearchParams(location.search).get('place');
+if(linkedPlace){
+  const record=pictures.directory.find(r=>r.id===linkedPlace);
+  if(record)locateRecord(record);
+}
