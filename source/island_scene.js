@@ -292,6 +292,38 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
     ctx.lineWidth=1.15;ctx.strokeStyle='#e9e3cb';ctx.stroke();
     ctx.restore();
   }
+  // Raised solar deck and viewing gallery, traced in the local aerial frame
+  // of the EMSD headquarters. The panel racks face south on both wings.
+  function headquartersRoof(ctx,obj){
+    ctx.save();ctx.clip('evenodd');ctx.translate(42638,21303-obj.rise);ctx.scale(.25,.25);
+    ctx.fillStyle='#d7d4c2';ctx.fillRect(0,0,830,720);
+    for(const r of [[224,620,282,575,318,597,261,642],[343,544,375,520,409,539,375,564],
+                    [418,490,472,448,503,466,447,510],[627,265,694,215,716,231,652,282]]){
+      shape(ctx,[r],'#a5ad91','#c1bdab',1.6);
+    }
+    const deck=[43,513,651,44,788,134,162,604];
+    shape(ctx,[deck],'#adb6b5','#7a8683',2.7);
+    ctx.save();ctx.clip('evenodd');
+    for(let y=56;y<607;y+=9.2){
+      ctx.fillStyle='#506a75';ctx.fillRect(38,y,753,5.8);
+      ctx.fillStyle='#758c96';ctx.fillRect(38,y,753,1.6);
+      for(let x=42;x<790;x+=5.9){
+        ctx.fillStyle='#99a8a8';ctx.fillRect(x,y,.55,5.6);
+      }
+    }
+    line(ctx,86,576,730,79,'#c2c5b9',3);
+    for(const r of [[191,520,224,496,246,510,212,537],[275,395,294,381,313,393,295,410],
+                     [308,439,327,425,348,438,330,454],[451,324,471,310,493,324,475,338],
+                     [357,268,406,231,467,274,420,311],[518,209,542,191,560,203,537,220],
+                     [560,171,590,149,609,163,578,185],[618,135,641,118,657,131,636,148],
+                     [545,273,568,255,589,269,566,287],[573,250,600,230,621,243,592,266]]){
+      shape(ctx,[r],'#dddccd','#9baba6',2);
+    }
+    shape(ctx,[[303,343,369,343,369,392,303,392]],'#799296','#536f78',2.5);
+    for(let x=307;x<369;x+=7)line(ctx,x,344,x,391,'#a6b5b2',.85);
+    for(let y=349;y<391;y+=7)line(ctx,304,y,368,y,'#a6b5b2',.85);
+    ctx.restore();ctx.restore();
+  }
   function building(ctx,obj,quality){
     const r=obj.curves[0],rise=obj.rise;let signed=0;
     for(let i=0;i<r.length;i+=2){let j=(i+2)%r.length;signed+=r[i]*r[j+1]-r[j]*r[i+1];}
@@ -340,6 +372,7 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
     }
     trace(ctx,obj.curves,true,rise);ctx.fillStyle='#e7ddc2';ctx.fill('evenodd');
     if(obj.terminal)terminalRoof(ctx,obj);
+    else if(obj.roofPlan?.[0]==='emsd')headquartersRoof(ctx,obj);
     else if(obj.roofPlan)campusRoof(ctx,obj,roof);
     else if(quality>.34){
       ctx.save();ctx.clip('evenodd');let rbox=bounds(r),pat=texture(ctx,roof);ctx.translate(rbox[0],rbox[1]-rise);
@@ -429,6 +462,8 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
       ctx.restore();
     }
     for(const rec of group('contextGreen'))shape(ctx,rec.curves,geo?'#adbf99':'#9ab37d');
+    for(const rec of group('riverPark'))shape(ctx,rec.curves,geo?'#adc19e':'#b7c59f');
+    for(const rec of group('riverLawn'))shape(ctx,rec.curves,geo?'#a7bd95':'#a7bd8b');
     for(const garden of visibleGardens)shape(ctx,garden.grounds,'rgba(145,170,105,.28)');
     if(!geo){
       const size=density<.5?25:11;
@@ -452,6 +487,24 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
     }
     if(geo)for(const rec of group('park'))shape(ctx,rec.curves,'#a7bb94');
     for(const rec of group('pond'))if(rec.sym===1||rec.sym===2)shape(ctx,rec.curves,geo?'#91c3d0':'#5b9da6');
+    for(const rec of group('river')){
+      // Surveyed open water ends at the culvert mouths. Roads and bridges
+      // are drawn later, in the same coordinate system as the banks.
+      if(geo){shape(ctx,rec.curves,'#91c3d0');continue;}
+      trace(ctx,rec.curves,true);ctx.lineWidth=2.8;ctx.strokeStyle='#c8c8b2';ctx.stroke();
+      shape(ctx,rec.curves,'#5799a2','#819794',.55);
+      ctx.save();ctx.clip('evenodd');
+      ctx.lineWidth=1.6;ctx.strokeStyle='#508991';ctx.stroke();
+      const [l,t,r,b]=rec.box;
+      for(let j=Math.floor(Math.max(t,y)/7);j<=Math.min(b,y+h)/7;j++)
+        for(let i=Math.floor(Math.max(l,x-5)/8);i<=Math.min(r,x+w)/8;i++){
+          const f=hash(i,j,118);
+          if(f<.58)continue;
+          const u=(i+hash(i,j,119))*8,v=(j+hash(i,j,120))*7;
+          line(ctx,u,v,u+1+f*2.7,v-.16,f>.89?'#87b8b8':'#6ca8ae',.30);
+        }
+      ctx.restore();
+    }
     if(!geo&&data.territory&&density>.5&&group('pond').length){
       const cell=12;
       for(let j=Math.floor(y/cell);j<=(y+h)/cell;j++)for(let i=Math.floor(x/cell)-1;i<=(x+w)/cell;i++){
@@ -518,6 +571,14 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
         actors.push({x:u+dy*.44,y:v-dx*.44,foot:v-dx*.44,seed:f*1.94});
       });
     }
+    for(const rec of group('riverPath')){
+      trace(ctx,rec.curves,false);ctx.strokeStyle=geo?'#c8bfa7':'#c4b799';ctx.lineWidth=2.5;ctx.stroke();
+      ctx.strokeStyle=geo?'#dfdac7':'#e4dbc5';ctx.lineWidth=1.85;ctx.stroke();
+      if(!geo&&density>.42)follow(ctx,rec,45,(u,v,dx,dy,f)=>{
+        if(f>.65)actors.push({x:u,y:v,foot:v,seed:f});
+      });
+    }
+    for(const deck of group('riverDeck'))shape(ctx,deck.curves,geo?'#d5d0c1':'#dfd6bf','#89938a',.5);
     ctx.restore();
     const pods=group('pod'),blocks=group('build');
     if(geo){
