@@ -1,6 +1,6 @@
 /* Decode one surveyed district-sized square. Neighbouring squares share map coordinates,
    a margin of building geometry and the same deterministic drawing materials. */
-function createTerritoryScene(geometry,terrain,index,motifs,scale,makeCanvas){
+function createTerritoryScene(geometry,terrain,index,motifs,scale,makeCanvas,gardenArt={}){
   const c=makeCanvas(index.width,index.height),ctx=c.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(index,0,0);
   const samples=ctx.getImageData(0,0,c.width,c.height);
@@ -39,6 +39,9 @@ function createTerritoryScene(geometry,terrain,index,motifs,scale,makeCanvas){
   for(let i=2;i<samples.data.length;i+=4)samples.data[i]=(samples.data[i]&7)*40;
   landContext.putImageData(ground,0,0);oceanContext.putImageData(sea,0,0);
   ctx.putImageData(base,0,0);
-  return createIslandScene(geometry,{terrain:land,exterior:ocean,surveyBack:c,sprites:motifs,scale,height:heights},samples,makeCanvas);
+  return createIslandScene(geometry,{terrain:land,exterior:ocean,surveyBack:c,sprites:motifs,scale,height:heights,gardenArt},samples,makeCanvas);
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={createTerritoryScene};
+async function loadGardenArt(geometry,load){
+  return Object.fromEntries(await Promise.all((geometry.gardens||[]).map(async g=>[g.id,await load(g.id)])));
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={createTerritoryScene,loadGardenArt};

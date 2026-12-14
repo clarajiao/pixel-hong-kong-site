@@ -3,6 +3,8 @@
 function territoryLayers(meta,worldSize,containers,spriteFiles){
   const [W,H]=worldSize;
   const sectors=new Map(meta.sectors.map(s=>[s.key,s]));
+  const landmarks=meta.plates.filter(p=>!p.ground);
+  const gardenAssets=new Map(meta.plates.filter(p=>p.ground).map(p=>[p.id,p.asset]));
   const read=atlasAsset;
   const image=async id=>{const item=new Image();item.src=read(id);await item.decode();return item;};
   const canvas=(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a;};
@@ -20,7 +22,10 @@ function territoryLayers(meta,worldSize,containers,spriteFiles){
   function sceneFor(s){
     if(!materials)materials=Promise.all(Object.entries(spriteFiles).map(async ([key,ids])=>[key,await Promise.all(ids.map(image))])).then(Object.fromEntries);
     if(!scenes.has(s.key)){
-      const pending=Promise.all([atlasGeometry(s.geometry),image(s.terrain),image(s.index),materials]).then(([g,t,i,m])=>createTerritoryScene(g,t,i,m,meta.scale,canvas));
+      const pending=Promise.all([atlasGeometry(s.geometry),image(s.terrain),image(s.index),materials]).then(async ([g,t,i,m])=>{
+        const gardens=await loadGardenArt(g,id=>image(gardenAssets.get(id)));
+        return createTerritoryScene(g,t,i,m,meta.scale,canvas,gardens);
+      });
       scenes.set(s.key,pending);
     }
     const existing=scenes.get(s.key);scenes.delete(s.key);scenes.set(s.key,existing);
@@ -56,7 +61,7 @@ function territoryLayers(meta,worldSize,containers,spriteFiles){
     if(width>0&&height>0){
       if(!survey&&d>.085){
         for(const s of sectors.values())if(intersects(s.rect))bitmap('base/'+s.key,s.preview,s.rect,containers.mid,keep,'region-preview');
-        for(const p of meta.plates)if(intersects(p.rect))bitmap('landmark/'+p.id,p.asset,p.rect,containers.plates,keep,'region-plate');
+        for(const p of landmarks)if(intersects(p.rect))bitmap('landmark/'+p.id,p.asset,p.rect,containers.plates,keep,'region-plate');
       }
       if(d>(survey?.17:.38)){
         const span=448;

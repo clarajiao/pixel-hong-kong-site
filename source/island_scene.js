@@ -11,6 +11,13 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
   const unit=data.unit, sizes=art.scale;
   const {adultMetres,entranceMetres,carMetres,verticalUnitsPerMetre:vertical}=sizes;
   const motifs=art.sprites;
+  const gardens=(data.gardens||[]).filter(g=>art.gardenArt?.[g.id]);
+  const illustrated={build:new Set(),pod:new Set()};
+  for(const garden of gardens){
+    garden.box=bounds(garden.grounds[0]);
+    put('garden',garden,garden.box);
+    for(const kind of ['build','pod'])for(const index of garden.covered[kind])illustrated[kind].add(index);
+  }
   const isletSurfaces=new Map();
   for(const [id,tile] of Object.entries(data.isletSurfaces||{})){
     const [w,h]=tile.size,canvas=makeCanvas(w,h),brush=canvas.getContext('2d');
@@ -67,10 +74,12 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
     return [metres,mat,Math.floor(seed*47)%16];
   }
   for(const [kind,recs] of Object.entries(data.layers)){
-    for(const [sym,ints,measured,terminal,roofPlan] of recs){
+    for(const [index,record] of recs.entries()){
+      const [sym,ints,measured,terminal,roofPlan]=record;
       const curves=ints.map(row=>Float32Array.from(row,(n,i)=>n*unit+(i%2?oy:ox))),box=bounds(curves[0]),seed=hash(box[0]*4,box[1]*4,31);
       const item={sym,curves,box:[...box],seed,terminal,roofPlan};
       if(kind==='build'||kind==='pod'){
+        item.inGarden=illustrated[kind].has(index);
         [item.m,item.skin,item.roof]=classify(kind,curves[0],box,seed,measured);
         if(roofPlan?.[0]==='yeung')item.skin=9;
         item.rise=item.m*vertical;item.box[1]-=item.rise+2;item.box[2]+=3;item.foot=box[3];
@@ -348,10 +357,54 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
       next-=len;
     }
   }
+  function drawCourt(ctx,court){
+    const {ring,frame,sport,size:[length,width]}=court;
+    const soccer=sport==='soccer',basket=sport==='basketball';
+    shape(ctx,[ring],soccer?'#93aa70':basket?'#76a89a':'#8baf9e','#c8b798',.65);
+    ctx.save();ctx.clip('evenodd');ctx.transform(...frame);
+    if(soccer){
+      ctx.fillStyle='#9bb276';
+      for(let x=0;x<length;x+=length/4)ctx.fillRect(x,0,length/8,width);
+    }
+    const pad=.75,cx=length/2,cy=width/2;
+    ctx.strokeStyle='#f2e7c9';ctx.lineWidth=.22;
+    ctx.strokeRect(pad,pad,length-2*pad,width-2*pad);
+    line(ctx,cx,pad,cx,width-pad,'#f2e7c9',.22);
+    if(soccer||basket){
+      ctx.beginPath();ctx.arc(cx,cy,Math.min(width*.15,basket?1.8:6),0,Math.PI*2);ctx.stroke();
+      const boxW=width*(soccer?.49:.32),depth=Math.min(length*.16,soccer?11:5.8);
+      for(const end of [pad,length-pad-depth])ctx.strokeRect(end,cy-boxW/2,depth,boxW);
+    }else{
+      for(const end of [cx-length*.18,cx+length*.18])line(ctx,end,pad,end,width-pad,'#f2e7c9',.18);
+    }
+    ctx.restore();
+  }
+  function gardenSurface(ctx,g){
+    for(const path of g.approaches){
+      trace(ctx,[path],false);ctx.strokeStyle='#dac9a4';ctx.lineWidth=2.1;ctx.stroke();
+    }
+    for(const court of g.courts){
+      trace(ctx,[court.ring],true);ctx.strokeStyle=court.sport==='soccer'?'#b7b28c':'#c39f82';
+      ctx.lineWidth=court.sport==='soccer'?3.2:4.1;ctx.stroke();
+    }
+    for(const court of g.courts)drawCourt(ctx,court);
+    ctx.save();trace(ctx,g.rings,true);ctx.clip('evenodd');
+    ctx.drawImage(art.gardenArt[g.id],...g.rect);ctx.restore();
+    for(const [type,edge] of g.walls){
+      const wall=type==='wall';
+      trace(ctx,[edge],false);ctx.strokeStyle=wall?'#9e9780':'#8b9985';ctx.lineWidth=wall?1.55:.7;ctx.stroke();
+      trace(ctx,[edge],false,wall?.95:.45);ctx.strokeStyle=wall?'#e2d7b4':'#aeb99b';ctx.lineWidth=wall?.8:.42;ctx.stroke();
+    }
+    for(const [x,y,size,index] of g.canopies){
+      const img=canopies[3][index];
+      sprite(ctx,img,x,y,size,img.width/img.height);
+    }
+  }
   function draw(ctx,rect,density,options={}){
     const [x,y,w,h]=rect,expanded=[x-12,y-12,w+24,h+24];const group=k=>features(k,...expanded);
     ctx.save();ctx.setTransform(density,0,0,density,-x*density,-y*density);ctx.lineJoin='round';ctx.lineCap='round';
     const geo=options.survey===true;
+    const visibleGardens=geo?[]:group('garden');
     ctx.fillStyle=geo?(data.territory?'#87bbcf':'#eee9d8'):'#ebdabc';ctx.fillRect(x,y,w,h);
     if(!geo){
       if(art.exterior){
@@ -376,6 +429,7 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
       ctx.restore();
     }
     for(const rec of group('contextGreen'))shape(ctx,rec.curves,geo?'#adbf99':'#9ab37d');
+    for(const garden of visibleGardens)shape(ctx,garden.grounds,'rgba(145,170,105,.28)');
     if(!geo){
       const size=density<.5?25:11;
       for(let j=Math.floor(y/size)-1;j<=(y+h)/size+1;j++)for(let i=Math.floor(x/size)-1;i<=(x+w)/size+1;i++){
@@ -406,12 +460,14 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
           line(ctx,u,v,u+1.6+seed*3.7,v-.18,seed>.92?'#79b1b5':'#67a5ad',.37);
       }
     }
+    for(const garden of visibleGardens)gardenSurface(ctx,garden);
     if(!geo)for(const rec of group('coast')){trace(ctx,rec.curves,false);ctx.strokeStyle='#8cbfc3';ctx.lineWidth=.9;ctx.stroke();}
     if(!geo){
       for(const rec of group('road')){
         trace(ctx,rec.curves,true);ctx.lineWidth=2.8;ctx.strokeStyle='#e8d8bb';ctx.stroke();
       }
       for(const rec of group('build')){
+        if(rec.inGarden)continue;
         trace(ctx,rec.curves,true);ctx.lineWidth=2.2;ctx.strokeStyle='#e6d6b9';ctx.stroke();
       }
     }
@@ -446,6 +502,14 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
         drawCar(ctx,u-dy*1.6,v+dx*1.6,dx,dy,f);
       });
     }
+    // Surveyed streets keep one drawing across the park boundary. Generic trail
+    // strokes stop at the same perimeter as the illustrated paths.
+    const pathExclusions=visibleGardens.flatMap(g=>[...g.rings,...g.courts.map(c=>c.ring)]);
+    function clipPaths(){
+      trace(ctx,[[x,y,x+w,y,x+w,y+h,x,y+h],...pathExclusions],true);
+      ctx.clip('evenodd');
+    }
+    ctx.save();if(pathExclusions.length)clipPaths();
     for(const rec of group('trail')){
       if(rec.sym===2)continue;trace(ctx,rec.curves,false);
       ctx.strokeStyle=geo?'#c9bfa8':'#d7c49c';ctx.lineWidth=rec.sym===1?1.35:1.15;ctx.stroke();
@@ -454,17 +518,23 @@ function createIslandScene(data, art, terrainIndex, makeCanvas) {
         actors.push({x:u+dy*.44,y:v-dx*.44,foot:v-dx*.44,seed:f*1.94});
       });
     }
+    ctx.restore();
     const pods=group('pod'),blocks=group('build');
     if(geo){
       for(const rec of [...pods,...blocks])shape(ctx,rec.curves,'#c2baa9','#a9a595',.42);
     }else{
-      for(const rec of blocks){
+      const visibleBlocks=blocks.filter(b=>!b.inGarden);
+      for(const rec of visibleBlocks){
         ctx.save();ctx.translate(Math.min(6,rec.rise*.11),Math.min(3.6,rec.rise*.07));
         shape(ctx,rec.curves,'#aaa895');ctx.restore();
       }
-      pods.sort((a,b)=>a.foot-b.foot);for(const p of pods)building(ctx,p,options.detailDensity||density);
-      const queue=blocks.concat(actors).sort((a,b)=>a.foot-b.foot);
-      for(const item of queue){if(item.curves)building(ctx,item,options.detailDensity||density);else person(ctx,item.x,item.y,item.seed);}
+      pods.sort((a,b)=>a.foot-b.foot);for(const p of pods)if(!p.inGarden)building(ctx,p,options.detailDensity||density);
+      const queue=visibleBlocks.concat(actors).sort((a,b)=>a.foot-b.foot);
+      for(const item of queue){
+        if(item.curves)building(ctx,item,options.detailDensity||density);
+        else if(!pathExclusions.length)person(ctx,item.x,item.y,item.seed);
+        else{ctx.save();clipPaths();person(ctx,item.x,item.y,item.seed);ctx.restore();}
+      }
     }
     if(!geo&&art.plates){
       for(const plate of art.plates){

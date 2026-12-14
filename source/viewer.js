@@ -321,4 +321,5 @@ const linkedPlace=new URLSearchParams(location.search).get('place');
 if(linkedPlace){
   const record=pictures.directory.find(r=>r.id===linkedPlace);
   if(record)locateRecord(record);
+  else if(placeById.has(linkedPlace))visit(placeById.get(linkedPlace));
 }
