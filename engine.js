@@ -87,11 +87,25 @@ function project({left,top,width,height,scale,mesh}) {
     const det=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);
     if(Math.abs(det)<.00001)return;
     const du=(y2-y0)/det,dv=(y0-y1)/det;
-    const normal=(det>0?127:-127)/mag;
-    a=Math.round(a*normal); b=Math.round(b*normal); c=Math.round(c*normal);
+    if(!shadow){
+      const normal=(det>0?127:-127)/mag;
+      a=Math.round(a*normal); b=Math.round(b*normal); c=Math.round(c*normal);
+    }
     for(let y=minY;y<=maxY;++y){
       const u0=(y-y0)*(x0-x2)/det,v0=(y-y0)*(x1-x0)/det;
-      for(let x=minX,p=(y-oy)*width+minX-ox;x<=maxX;++x,++p) {
+      // A diagonal wall can occupy only a few pixels of a very wide box.
+      // Clip the row to the three barycentric half-planes with a pixel
+      // of slack. Keep the original exact coverage and depth tests below.
+      let l=minX,r=maxX;
+      if(maxX-minX>48){
+        if(du>0)l=Math.max(l,Math.floor(x0+(-.000001-u0)/du));
+        if(du<0)r=Math.min(r,Math.ceil(x0+(-.000001-u0)/du));
+        if(dv>0)l=Math.max(l,Math.floor(x0+(-.000001-v0)/dv));
+        if(dv<0)r=Math.min(r,Math.ceil(x0+(-.000001-v0)/dv));
+        if(du+dv>0)r=Math.min(r,Math.ceil(x0+(1.000001-u0-v0)/(du+dv)));
+        if(du+dv<0)l=Math.max(l,Math.floor(x0+(1.000001-u0-v0)/(du+dv)));
+      }
+      for(let x=l,p=(y-oy)*width+l-ox;x<=r;++x,++p) {
         // Barycentric coordinates use the global pixel centre even at a page edge.
         const u=(x-x0)*du+u0,v=(x-x0)*dv+v0;
         if(u<-.000001||v<-.000001||u+v>1.000001)continue;
@@ -505,6 +519,8 @@ function drawMeshes(image,geometry,frame) {
     if(weight>hash(+k,921)&&sun(l,north)>0&&sun(r,v)>0)paints[k]=material(+k,h);
   }
   const edge=Math.max(1,Math.round(scale*.24));
+  // Adjacent samples on a facade usually share one material and height.
+  let lastCode=-1,mat,peak;
   for(let y=0,p=0;y<height;y++)for(let x=0;x<width;x++,p++){
     const k=index[p],off=p*4;
     if(!k){
@@ -515,8 +531,9 @@ function drawMeshes(image,geometry,frame) {
     }
     const z=depth[p],a=nx[p]/127,b=ny[p]/127,c=nz[p]/127;
     const X=(left*scale+x+.5)/scale,Y=(top*scale+y+.5)/scale+z*rise;
-    const mat=paints[k],t=mat?1:0;
-    let color=surface(k,X,Y,z,a,b,c,tops[k],mat,p,geometry,frame);
+    if(k!==lastCode){lastCode=k;mat=paints[k];peak=tops[k]}
+    const t=mat?1:0;
+    let color=surface(k,X,Y,z,a,b,c,peak,mat,p,geometry,frame);
     const leftZ=depth[p-edge],rightZ=depth[p+edge],upper=depth[p-edge*width],lower=depth[p+edge*width];
     if(z-Math.min(leftZ,rightZ,upper,lower)>1.65 || (c>.70&&(nz[p+width]<65||nz[p+1]<65))){
       color=mix(color,0x123d52,.77-t*.26);
@@ -1971,24 +1988,13 @@ const decode=s=>{
   return data;
 };
 const unpack=async str=>new Response(new Blob([decode(str)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-async function fetchPacket(url){
-  for(let attempt=0;attempt<3;attempt++){
-    try{
-      const result=await fetch(url,{signal:AbortSignal.timeout(30000)});
-      if(!result.ok)throw Error('HTTP '+result.status);
-      const stream=result.body.pipeThrough(new DecompressionStream('gzip'));
-      return decodePage(new Uint8Array(await new Response(stream).arrayBuffer()));
-    }catch(error){
-      if(attempt===2)throw error;
-      await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
-    }
-  }
-}
-self.onmessage=async({data:{key,base,model,scale,url}})=>{
+self.onmessage=async({data:{key,base,model,scale,bytes:compressed}})=>{
   try{
     const [i,j]=key.split('-').map(Number);
-    // The compressed web transport and offline bundles share a single renderer.
-    const packet=url?await fetchPacket(url):null;
+    // The browser transfers the compressed buffer without copying it.
+    const packet=compressed?decodePage(new Uint8Array(await new Response(
+      new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
+    ).arrayBuffer())):null;
     let tile;
     if(packet||base){
       const bytes=packet?packet.page:await unpack(base);

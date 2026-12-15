@@ -12,13 +12,28 @@ const canvas=el('atlas'),ctx=canvas.getContext('2d',{alpha:false}),markers=el('m
 let w,h,unit,cx,cy,zoom=1,place='start',dpr=1,maxZoom,labels=true,frameRequest=0,selected='';
 let mapOnly=false,slotW,slotH;
 const cache=new Map(),pending=new Set();
+const packed=typeof packedPages!=='undefined'&&packedPages;
+// Let successive wheel and pinch events settle before issuing a whole grid
+// of intermediate requests. Keep already loaded layers on screen meanwhile.
+let moving=0,lastMove=-Infinity,lastX,lastY,lastScale;
+function cameraChanged(){
+ if(!packed||lastX===cx&&lastY===cy&&lastScale===unit*zoom)return;
+ const now=performance.now();
+ if(moving||now-lastMove<105){
+   clearTimeout(moving);
+   pending.add('motion');
+   moving=setTimeout(()=>{moving=0;pending.delete('motion');schedule()},95);
+ }
+ lastMove=now;lastX=cx;lastY=cy;lastScale=unit*zoom;
+}
 function schedule(){
  if(!frameRequest)frameRequest=requestAnimationFrame(paint);
 }
-function resource(url,live){
+function resource(url,live,hold=false){
  live.add(url);
  let img=cache.get(url);
  if(!img){
+   if(hold)return null;
    img=new Image();img.decoding='async';pending.add(url);
    img.onload=()=>{pending.delete(url);schedule()};
    img.onerror=()=>{pending.delete(url);console.error('Missing map tile',url)};
@@ -38,7 +53,12 @@ function paint(){
    ctx.fillRect(px(0),py(0),px(W)-px(0),py(H)-py(0));ctx.restore();
  }
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- const overview=resource('hong-kong.webp',live);
+ // A street bookmark only needs the local overview squares. The 6400px
+ // atlas is useful for wide views, but would delay close-ups by 3.5 MB.
+ const far=!(s>.087&&scale>.043);
+ const poster=!packed||s*W>3200?'hong-kong.webp':s*W>1600?'atlas-3200.webp':'atlas-1600.webp';
+ const small=packed?resource('atlas-1600.webp',live):null;
+ const overview=packed&&(!far||moving)?small:resource(poster,live)||small;
  if(overview)ctx.drawImage(overview,px(0),py(0),px(W)-px(0),py(H)-py(0));
  function tiles(layer,span){
    const i0=Math.max(0,Math.floor(-ox/s/span)),i1=Math.min(Math.ceil(W/span),Math.ceil((canvas.width-ox)/s/span));
@@ -54,14 +74,17 @@ function paint(){
          tasks.push({key,scale:level,distance:Math.hypot(l+r-canvas.width,t+b-canvas.height)});
          img=detail.get(key);
        }
-     }else if(layer==='overview'||prepared.has(key)||detailed.has(key))img=resource(layer+'/'+key+'.webp',live);
+     }else if(layer==='overview'||prepared.has(key)||detailed.has(key)){
+       const hold=moving&&(layer==='mid'||s<.25);
+       img=resource(layer+'/'+key+'.webp',live,hold);
+     }
      if(img)ctx.drawImage(img,l,t,r-l,b-t);
    }
  }
- if(s>.087&&scale>.043)tiles('overview',2304);
+ if(!far)tiles('overview',2304);
  if(s>.255&&scale>.143)tiles('mid',384);
  if(s>1.01&&scale>=Math.max(.69,Math.sqrt(slotW*slotH/1740000)))tiles('detail',384);
- detail.update(tasks);
+ detail.update(tasks,!!moving);
  for(const [url,img] of cache)if(!live.has(url)){
    cache.delete(url);pending.delete(url);
    if(!img.complete){img.onerror=img.onload=null;img.removeAttribute('src')}
@@ -127,6 +150,7 @@ function draw(){
  const dx=Math.min(slotW/scale,W)/2-(w-slotW)/(2*scale);
  const dy=Math.min(slotH/scale,H)/2-(h-slotH)/(2*scale);
  cx=clamp(cx,dx,W-dx);cy=clamp(cy,dy,H-dy);
+ cameraChanged();
  el('pct').textContent=zoom>=10?Number(zoom.toFixed(1))+'×':Math.round(zoom*100)+'%';
  el('in').disabled=zoom>=maxZoom-.001;el('out').disabled=zoom<=1.001;
  const metres=[10000,5000,2000,1000,500,250,100,50,25,10,5,2,1].find(d=>d*scale*1.049<=(w<520?68:103))||1;
