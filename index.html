@@ -271,6 +271,7 @@ header,aside{position:relative;z-index:2;background:var(--cream)}
  .map-only .zoom{right:9px}
 }
 </style>
+<link rel="stylesheet" href="glass.css?v=c5503553a2d1">
 </head>
 <body>
 <div id="app">
@@ -282,7 +283,7 @@ header,aside{position:relative;z-index:2;background:var(--cream)}
   <div class="controls">
     <div class="languages" role="group" aria-label="語言" data-en-label="Language">
       <button lang="zh-HK" data-language="zh-HK" aria-label="繁體中文" aria-pressed="true">繁中</button>
-      <button lang="en" data-language="en" aria-pressed="false">English</button>
+      <button lang="en" data-language="en" aria-pressed="false" aria-label="English">EN</button>
     </div>
     <button class="info" id="about" aria-label="關於香港地圖及資料來源" data-en-label="About the map and data sources" title="關於這幅地圖" data-en-title="About this map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg></button>
   </div>
@@ -291,7 +292,8 @@ header,aside{position:relative;z-index:2;background:var(--cream)}
   <aside id="places-nav">
     <div class="rail-head"><h2 data-en="Explore">探索香港</h2><button data-place="overview" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg><span data-en="Overview">總覽</span></button></div>
     <button id="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/></svg><span data-en="Search places">搜尋地點</span><kbd>/</kbd></button>
-    <div id="scopes" role="group" aria-label="瀏覽範圍" data-en-label="Explore by region">
+    <div id="browse-modes"><button id="featured" data-en="Picks">精選</button><button id="areas" data-en="Districts">分區</button><button id="saves" data-en="Saved">收藏</button></div>
+    <div id="picks"></div><div id="scopes" role="group" aria-label="瀏覽範圍" data-en-label="Explore by region">
       <button data-scope="island" aria-pressed="false" data-en="HK Island" title="港島" data-en-title="Hong Kong Island" aria-label="港島" data-en-label="Hong Kong Island">港島</button>
       <button data-scope="port" aria-pressed="false" data-en="Harbour" title="維港" data-en-title="Victoria Harbour" aria-label="維港" data-en-label="Victoria Harbour">維港</button>
       <button data-scope="north" aria-pressed="false" data-en="Kowloon" title="九龍" data-en-title="Kowloon" aria-label="九龍" data-en-label="Kowloon">九龍</button>
@@ -348,6 +350,7 @@ header,aside{position:relative;z-index:2;background:var(--cream)}
 <div id="map-slot">
 <main id="viewport" tabindex="0" aria-label="香港十八區地圖。拖曳移動，滾輪或雙指縮放，方向鍵平移，加減鍵縮放。" data-en-label="Map of all 18 Hong Kong districts. Drag or use the arrow keys to pan. Scroll, pinch or use plus and minus to zoom.">
   <canvas id="atlas" aria-label="香港全境斜俯地圖" data-en-label="An illustrated aerial view of Hong Kong"></canvas>
+  <canvas id="network" aria-hidden="true"></canvas>
   <div id="markers"></div>
   <button id="open-nav" aria-controls="top-nav places-nav" aria-label="展開導覽" data-en-label="Show navigation" title="展開導覽 (Esc)" data-en-title="Show navigation (Esc)" aria-keyshortcuts="Escape"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <button id="lookup" aria-label="搜尋地點" data-en-label="Search places" title="搜尋地點" data-en-title="Search places"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/></svg></button>
@@ -398,6 +401,12 @@ header,aside{position:relative;z-index:2;background:var(--cream)}
 <script src="engine.js?v=1c8654e0d5fd"></script>
 <script src="detail.js?v=90364ffc9ccf"></script>
 <script src="language.js?v=147eda4dee7f"></script>
-<script src="viewer.js?v=73c39d2608cb"></script>
+<script src="viewer.js?v=fd1862945d95"></script>
+<script src="rail.js?v=24fbb247f1d1"></script>
+<script src="routing.js?v=79fc3b63982f"></script>
+<script src="postcards.js?v=e2af9a515e3d"></script>
+<script src="sound.js?v=b3f60fbafc4f"></script>
+<script src="weather.js?v=ab14715b1fb1"></script>
+<script src="explore.js?v=7dbafdbbf0f0"></script>
 </body>
 </html>

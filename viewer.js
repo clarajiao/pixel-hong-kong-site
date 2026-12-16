@@ -48,6 +48,9 @@ function paint(){
  const ox=(w*.5-cx*scale)*dpr,oy=(h*.5-cy*scale)*dpr;
  const px=u=>Math.round(ox+u*s),py=v=>Math.round(oy+v*s);
  ctx.fillStyle='#e8ecdf';ctx.fillRect(0,0,canvas.width,canvas.height);
+ if(window.exploreMap?.padding()[1]&&py(H)<canvas.height){
+   ctx.fillStyle='#208cad';ctx.fillRect(0,py(H),canvas.width,canvas.height-py(H));
+ }
  if(px(0)>0||py(0)>0){
    ctx.save();ctx.fillStyle='#dbe3c5';ctx.shadowBlur=10*dpr;ctx.shadowColor='#19475538';
    ctx.fillRect(px(0),py(0),px(W)-px(0),py(H)-py(0));ctx.restore();
@@ -96,6 +99,7 @@ const crossings=['shenzhenbay','huanggang','futian','lowu','mankamto','liantang'
 const pins=new Map();
 const language=mapLanguage(()=>{
   mark();
+  window.exploreMap?.translate();
   if(find.open)search();
 });
 // Measure each distinct label once at each text size. English names vary widely
@@ -111,7 +115,7 @@ function pinRadius(name,compact){
  return Math.min(w*.43,widths.get(key));
 }
 function mark(){
- if(!labels){markers.hidden=true;return}
+ if(!labels||window.exploreMap?.clean()){markers.hidden=true;return}
  markers.hidden=false;
  const scale=unit*zoom,active=new Set(),rects=[];
  const compact=matchMedia('(max-width:950px),(max-height:605px)').matches;
@@ -140,16 +144,20 @@ function mark(){
  }
  if(entries.has(selected))pin(entries.get(selected),true);
  const list=place==='ports'?crossings:scale<.19?['shatin','central','tuen','saikung','taipo','airport','cheungchau','yuen','sheung','pingchau','taio','lamma','stanley','tapmun','bridge','tko','buddha','potoi','tsuen','peng','maon','tinsui','fanling','ngong','tungchung','mui','db','eastdam','wetland','race','kat','taiwai','tst','mongkok','stadium','aberdeen','sheko','kennedy','quarry','kwuntong','ssp','wts','chaiwan','repulse','cwb','west','northpoint','peak','lym','stone','meifoo','kowloontong','hum','tsz','pier','ocean','taitam','pok','skw','dragon'].map(k=>entries.get(k)):featured;
- for(const row of list)if(row&&row[0]!==selected)pin(row);
+ if(place!=='arrival')for(const row of list)if(row&&row[0]!==selected)pin(row);
  for(const [id,button] of pins)if(!active.has(id)){button.remove();pins.delete(id)}
 }
 function draw(){
  const scale=unit*zoom;
  // Near the outer edge, allow just the newly revealed margins to overshoot
  // the sheet. Otherwise the first wheel tick would snap the map to centre.
- const dx=Math.min(slotW/scale,W)/2-(w-slotW)/(2*scale);
- const dy=Math.min(slotH/scale,H)/2-(h-slotH)/(2*scale);
- cx=clamp(cx,dx,W-dx);cy=clamp(cy,dy,H-dy);
+ // Fit transport diagrams against the uncovered portion of the map. In
+ // particular, a tall phone may have more pixels than the entire map height.
+ const [right,bottom]=window.exploreMap?.padding()||[0,0];
+ const dx=Math.min((slotW-right)/scale,W)/2-(w-slotW)/(2*scale);
+ const dy=Math.min((slotH-bottom)/scale,H)/2-(h-slotH)/(2*scale);
+ const shiftX=right/(2*scale),shiftY=bottom/(2*scale);
+ cx=clamp(cx,dx+shiftX,W-dx+shiftX);cy=clamp(cy,dy+shiftY,H-dy+shiftY);
  cameraChanged();
  el('pct').textContent=zoom>=10?Number(zoom.toFixed(1))+'×':Math.round(zoom*100)+'%';
  el('in').disabled=zoom>=maxZoom-.001;el('out').disabled=zoom<=1.001;
@@ -157,7 +165,7 @@ function draw(){
  el('ruler').style.width=metres*scale*1.049+'px';el('units').textContent=metres>=1000?metres/1000+' km':metres+' m';
  const highlighted=(scope==='port'||(scope==='isles'&&isleLinks.has(place)))?place:entries.get(selected)?.[6]||place;
  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.place===highlighted));
- mark();schedule();
+ mark();schedule();window.exploreMap?.move();
 }
 let scope='nt';
 const scopes=[...document.querySelectorAll('[data-scope]')];
@@ -174,6 +182,7 @@ function showScope(value){
 }
 scopes.forEach(b=>b.onclick=()=>go(b.dataset.scope));
 function go(id){
+ window.exploreMap?.beforeJump(id);
  if(id==='overview')setMapOnly(false);
  let x=W/2-X0,y=H/2-Y0,scale=unit;selected='';
  if(id==='start'||id==='nt'||id==='isles'){
@@ -187,6 +196,8 @@ function go(id){
      x=isles?-23900:north?-4550:-2600;
      scale=Math.min(w/(isles?24800:north?24600:18200),h/(north?22000:27400));
    }
+ }else if(id==='arrival'){
+   showScope('port'); x=-2815;y=3755;scale=h/752;
  }else if(id==='central-traffic'){
    // Keep the car and bus silhouettes at the same street scale on phones.
    showScope('island');
@@ -229,10 +240,11 @@ function go(id){
    showScope(highlights.has(id)?'port':isleLinks.has(id)?'isles':areaScope(area));
    scale=Math.min(w/span,h/(span*.73));
  }else id='overview';
- cx=x+X0;cy=y+Y0;zoom=clamp(scale/unit,1,maxZoom);place=id;draw();
+ cx=x+X0;cy=y+Y0;zoom=clamp(scale/unit,1,maxZoom);place=id;draw();window.exploreMap?.jump(id);
 }
 function sizeCanvas(){
  w=view.clientWidth;h=view.clientHeight;
+ if(canvas.width===Math.round(w*dpr)&&canvas.height===Math.round(h*dpr))return;
  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
 }
 function resize(){
@@ -258,8 +270,9 @@ function showNavigation(){
  draw();
  view.focus({preventScroll:true});
 }
-menu.onclick=showNavigation;
+menu.onclick=()=>{showNavigation();window.exploreMap?.reveal()};
 function zoomAt(z,anchor,shiftX=0,shiftY=0){
+ window.exploreMap?.interrupt();
  const [x,y]=anchor||[0,0];
  const next=clamp(z,1,maxZoom);
  if(next===zoom&&!shiftX&&!shiftY)return;
@@ -313,7 +326,9 @@ find.querySelector('form').onsubmit=e=>{e.preventDefault();results.querySelector
 el('search').onclick=el('lookup').onclick=()=>{query.value='';search();find.showModal();query.focus()};
 el('cancel').onclick=()=>find.close();
 document.addEventListener('keydown',e=>{
- if(document.querySelector('dialog[open]'))return;
+ if(document.querySelector('dialog[open]')||e.defaultPrevented)return;
+ if(e.key==='Escape'&&window.exploreMap?.escape()){e.preventDefault();return}
+ if(e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(e.key==='Escape'&&mapOnly){e.preventDefault();showNavigation()}
  if(e.key==='/'){e.preventDefault();el('lookup').click()}
 });
@@ -365,6 +380,7 @@ view.onkeydown=e=>{
 };
 const bookmark=new URLSearchParams(location.search).get('place');
 const initial=location.hash.slice(1)||({kaitak:'stadium',hkcec:'expo',kowloon:'north'})[bookmark]||bookmark;
+if(!initial)place='arrival';
 if(entries.has(initial)||districts.has(initial)||['nt','isles','port','ports','island','north','overview','central-traffic'].includes(initial))place=initial;
 if(initial==='central-light'||initial==='central-traffic'){
  labels=false;el('border').setAttribute('aria-pressed','false');
