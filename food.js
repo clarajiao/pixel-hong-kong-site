@@ -119,6 +119,14 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
   }
  }catch{}
  const types=foodTypes;
+ // Curated filters overlap the ordinary cuisine categories. Keep personal
+ // edits and exported records on the existing one-type schema.
+ const categories={...types,stalls:['大排檔','Dai pai dong'],pasta:['手工意粉','Handmade pasta']};
+ function originalListing(s){
+  const original=base.get(s.id);
+  return original&&original.name===s.name&&original.address===s.address&&original.en===s.en;
+ }
+ const collectionFor=s=>originalListing(s)?editorial.get(s.id)?.collection:undefined;
  const title=s=>t(s.name,s.en||s.name),address=s=>t(s.address,s.addressEn||s.address);
  // Small illustrated signs are shared by the list and its matching map pins.
  const bowl='<path fill="#fff6dd" d="M2 11h20v3h-1v2h-2v2h-2v1h-2v2H9v-2H7v-1H5v-2H3v-2H2Z"/><path fill="#64cca9" d="M2 12h20v2H2zM6 16h12v1H6z"/>';
@@ -139,8 +147,9 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
  dishes.noodles=dishes.beef;
  dishes.asian=steam+'<path fill="#f3c96d" d="M4 11V9h3V7h7v2h6v2z"/><path fill="#91d963" d="M15 6h3v2h2v3h-5z"/>'+bowl;
  dishes.local='<path fill="#fff6dd" d="M1 15h22v2h-3v2H4v-2H1z"/><path fill="#ffab4d" d="M3 11h3V8h12v3h3v4H3z"/><path fill="#b94924" d="M6 12h4v3H6zm8-4h3v4h-3z"/><path fill="#a1e36b" d="M6 5h4v5H6zm4 1h3v2h-3zm5 6h4v3h-4z"/>';
+ dishes.roast=dishes.local;
  const dish=type=>dishes[type]?`<svg aria-hidden="true" class="dishIcon" viewBox="0 0 24 24" shape-rendering="crispEdges">${dishes[type]}</svg>`:i('food');
- const searchKey=guideSearchKey;
+ const searchKey=s=>guideSearchKey(s).replaceAll('大牌档','大排档');
  const stars=s=>s.rating?'★ '+s.rating+'/5':'';
  const layer=document.createElement('div');layer.id='foodPins';markers.after(layer);
  const picker=document.createElement('div');picker.id='foodPicker';picker.hidden=true;app.append(picker);
@@ -240,10 +249,11 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
  function listItems(items=[...rows.values()]){
   const q=searchKey(filter);
   const list=camera.nearby(items.filter(s=>{
-   if(category&&s.type!==category)return false;
+   const collection=collectionFor(s);
+   if(category&&s.type!==category&&collection!==category)return false;
    if(!q)return true;
    const entry=editorial.get(s.id);
-   const fields=[s.name,s.en,s.address,s.addressEn,s.review,...types[s.type],
+   const fields=[s.name,s.en,s.address,s.addressEn,s.review,...types[s.type],...(categories[collection]||[]),
     entry?.review,entry?.aliases,...(entry?.note||entry?.pick||[])];
    return fields.some(value=>value&&searchKey(value).includes(q));
   }));
@@ -263,9 +273,7 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
  // Only the original guide listing can supply pictures. An edited review is
  // fine, but an imported or repurposed listing must not inherit a gallery.
  function photosFor(s){
-  const original=base.get(s.id);
-   if(!original||original.name!==s.name||original.address!==s.address||original.en!==s.en)return [];
-   return foodPhotos[s.id]||[];
+  return originalListing(s)?foodPhotos[s.id]||[]:[];
  }
  function dishImage(photo,full=false){
   const src='cards/dishes/'+photo.file;
@@ -352,11 +360,11 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
    return;
   }
   if(mode==='list'){
-   const available=new Set([...rows.values()].map(s=>s.type));
+   const available=new Set([...rows.values()].flatMap(s=>[s.type,collectionFor(s)]));
    if(!available.has(category))category='';
    tray.innerHTML=header(t('美食地圖','Food map'))+`<div class="mealSearch">${i('search')}<input type="search" id="mealFilter" placeholder="${t('店名、菜式、地區','Spot, dish or area')}" aria-label="${t('搜尋美食','Search food')}">
     <select id="mealCategory" aria-label="${t('類別','Category')}"><option value="">${t('全部','All')}</option>
-    ${Object.keys(types).filter(k=>available.has(k)).map(k=>`<option value="${k}">${t(...types[k])}</option>`).join('')}</select></div>
+    ${Object.keys(categories).filter(k=>available.has(k)).map(k=>`<option value="${k}">${t(...categories[k])}</option>`).join('')}</select></div>
     <div id="mealList"></div>
     <div class="mealFoot"><button class="primary" data-meal="add">${i('plus',16)}${t('加店','Add spot')}</button>
     <button data-meal="import">${t('匯入','Import')}</button><button data-meal="export">${t('匯出','Export')}</button></div>
