@@ -115,6 +115,7 @@ function pinRadius(name,compact){
  return Math.min(w*.43,widths.get(key));
 }
 function mark(){
+ const guidePins=window.exploreMap?.guideMarks()||[];
  if(!labels||window.exploreMap?.clean()){markers.hidden=true;return}
  markers.hidden=false;
  const scale=unit*zoom,active=new Set(),rects=[];
@@ -126,8 +127,11 @@ function mark(){
    const radius=pinRadius(name,compact);
    const centre=focus?v+(id==='buddha'?37:-28):v;
    if(u<radius+5||u>w-radius-5||centre<20||centre>h-20)return;
+   if(guidePins.some(g=>Math.abs(g.x-u)<radius+24&&Math.abs(g.y-18-centre)<39))return;
    if(mapOnly&&centre<76&&u-radius<70)return;
-   if(!focus&&((centre>h-(mapOnly?87:69)&&(u+radius>w-223||u-radius<147))||(compact&&centre<72&&u+radius>w-65)))return;
+   if(!focus&&centre<90&&u+radius>w-(compact||mapOnly?70:675))return;
+   if(!focus&&!mapOnly&&centre<95&&u-radius<(compact?200:270))return;
+   if(!focus&&centre>h-(mapOnly?87:69)&&(u+radius>w-223||u-radius<147))return;
    if(!focus&&rects.some(([a,b,r])=>Math.abs(u-a)<r+radius+11&&Math.abs(centre-b)<(scale<.16?52:39)))return;
    rects.push([u,centre,radius]);active.add(id);
    let button=pins.get(id);
@@ -153,14 +157,16 @@ function draw(){
  // the sheet. Otherwise the first wheel tick would snap the map to centre.
  // Fit transport diagrams against the uncovered portion of the map. In
  // particular, a tall phone may have more pixels than the entire map height.
- const [right,bottom]=window.exploreMap?.padding()||[0,0];
- const dx=Math.min((slotW-right)/scale,W)/2-(w-slotW)/(2*scale);
- const dy=Math.min((slotH-bottom)/scale,H)/2-(h-slotH)/(2*scale);
- const shiftX=right/(2*scale),shiftY=bottom/(2*scale);
+ const [right,bottom,top=0,minZoom=1]=window.exploreMap?.padding()||[0,0];
+ // Keep northern and southern island labels clear of the toolbar and tray.
+ const inset=top?36:0;
+ const dx=Math.min((slotW-right-2*inset)/scale,W)/2-(w-slotW)/(2*scale);
+ const dy=Math.min((slotH-bottom-top-2*inset)/scale,H)/2-(h-slotH)/(2*scale);
+ const shiftX=right/(2*scale),shiftY=(bottom-top)/(2*scale);
  cx=clamp(cx,dx+shiftX,W-dx+shiftX);cy=clamp(cy,dy+shiftY,H-dy+shiftY);
  cameraChanged();
  el('pct').textContent=zoom>=10?Number(zoom.toFixed(1))+'×':Math.round(zoom*100)+'%';
- el('in').disabled=zoom>=maxZoom-.001;el('out').disabled=zoom<=1.001;
+ el('in').disabled=zoom>=maxZoom-.001;el('out').disabled=zoom<=minZoom+.001;
  const metres=[10000,5000,2000,1000,500,250,100,50,25,10,5,2,1].find(d=>d*scale*1.049<=(w<520?68:103))||1;
  el('ruler').style.width=metres*scale*1.049+'px';el('units').textContent=metres>=1000?metres/1000+' km':metres+' m';
  const highlighted=(scope==='port'||(scope==='isles'&&isleLinks.has(place)))?place:entries.get(selected)?.[6]||place;
@@ -181,8 +187,8 @@ function showScope(value){
  sections.forEach(nav=>nav.hidden=nav.dataset.section!==value);
 }
 scopes.forEach(b=>b.onclick=()=>go(b.dataset.scope));
-function go(id){
- window.exploreMap?.beforeJump(id);
+function go(id,refit=false){
+ if(!refit)window.exploreMap?.beforeJump(id);
  if(id==='overview')setMapOnly(false);
  let x=W/2-X0,y=H/2-Y0,scale=unit;selected='';
  if(id==='start'||id==='nt'||id==='isles'){
@@ -254,7 +260,8 @@ function resize(){
  slotW=slot.clientWidth;slotH=slot.clientHeight;
  unit=Math.min(slotW/W,slotH/H);maxZoom=6/unit;
  sizeCanvas();
- if(place)go(place);else{zoom=clamp(prev/unit,1,maxZoom);draw()}
+ // Refitting the current location on rotation must not close an open player.
+ if(place)go(place,true);else if(!window.exploreMap?.refit()){zoom=clamp(prev/unit,1,maxZoom);draw()}
 }
 function setMapOnly(hidden){
  if(mapOnly===hidden)return;
@@ -274,7 +281,7 @@ menu.onclick=()=>{showNavigation();window.exploreMap?.reveal()};
 function zoomAt(z,anchor,shiftX=0,shiftY=0){
  window.exploreMap?.interrupt();
  const [x,y]=anchor||[0,0];
- const next=clamp(z,1,maxZoom);
+ const next=clamp(z,window.exploreMap?.padding()[3]||1,maxZoom);
  if(next===zoom&&!shiftX&&!shiftY)return;
  if(!mapOnly&&next!==zoom){
    const before=view.getBoundingClientRect(),oldW=w,oldH=h;
@@ -304,8 +311,18 @@ function search(){
     const rank=k=>k.includes(q)?0:k.some(z=>z.startsWith(q))?1:2;
     return rank(a)-rank(b);
  }).map(([r])=>r):featured;
- el('matches').textContent=language.count(rows.length,!!q);
- if(!rows.length){const p=document.createElement('p');p.textContent=language.english?'No matching places. Try a nearby neighbourhood or landmark.':'找不到這個地點，試試附近的街區或地標。';results.append(p)}
+ const sights=q?window.exploreMap?.searchSights(q)||[]:[];
+ const total=rows.length+sights.length;
+ el('matches').textContent=language.count(total,!!q);
+ if(!total){const p=document.createElement('p');p.textContent=language.english?'No matching places. Try a nearby neighbourhood or landmark.':'找不到這個地點，試試附近的街區或地標。';results.append(p)}
+ for(const {id,zh,en} of sights){
+   const button=document.createElement('button'),label=document.createElement('span'),type=document.createElement('em');
+   label.textContent=language.english?en:zh;
+   type.textContent=language.english?'Sights':'景點';
+   button.append(label,type);button.dataset.sightResult=id;
+   button.onclick=()=>{find.close();window.exploreMap.openSight(id)};
+   results.append(button);
+ }
  for(const [id,cn,en,,,,d] of rows.slice(0,q?30:featuredCount)){
    const button=document.createElement('button'),span=document.createElement('span'),small=document.createElement('small'),em=document.createElement('em');
    span.textContent=language.english?en:cn;
@@ -316,7 +333,11 @@ function search(){
    }
    em.textContent=language.english?districts.get(d)[2]:districts.get(d)[1]+'區';
    button.append(span,em);button.dataset.target=id;
-   button.onclick=()=>{find.close();go(id);view.focus({preventScroll:true})};
+   button.onclick=()=>{
+     find.close();
+     if(!window.exploreMap?.pickNearby(id))go(id);
+     view.focus({preventScroll:true});
+   };
    results.append(button);
  }
  results.scrollTop=0;
@@ -346,7 +367,7 @@ function track(){
 }
 function coords(e){const r=view.getBoundingClientRect();return [e.clientX-r.left-w/2,e.clientY-r.top-h/2];}
 view.onpointerdown=e=>{
-  if(e.target.closest('#lookup,#open-nav,.zoom,.credit')||e.button!==0)return;
+  if(e.target.closest('#lookup,#open-nav,.zoom,.credit,[data-eat],[data-sight-pin]')||e.button!==0)return;
   const pin=e.target.closest('[data-pin]');
   tap=!pointers.size&&pin?{id:pin.dataset.pin,pointer:e.pointerId,x:e.clientX,y:e.clientY}:null;
   view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});

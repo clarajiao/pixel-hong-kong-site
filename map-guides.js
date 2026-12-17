@@ -1,0 +1,44 @@
+'use strict';
+// WGS84 to local map units, matching source/transport.py.
+const guideCoordinates={
+ project:({lat,lng})=>[(lng-114.187396)/.00000925,(22.330554-lat)/.00001183333333333],
+ coords:(x,y)=>({lat:+(22.330554-y*.00001183333333333).toFixed(6),lng:+(114.187396+x*.00000925).toFixed(6)})
+};
+// Traditional to simplified pairs used in this guide, including common Hong Kong spellings.
+const guideVariants=new Map('乾干 亞亚 來来 個个 倫伦 備备 價价 儲储 內内 兩两 凍冻 別别 則则 剛刚 劇剧 勁劲 動动 匯汇 區区 卻却 員员 單单 國国 圍围 園园 圖图 堅坚 報报 場场 墊垫 壽寿 學学 實实 寧宁 寫写 寶宝 專专 尋寻 對对 層层 師师 帶带 幫帮 幾几 庫库 廈厦 廚厨 廟庙 廠厂 廣广 廳厅 張张 強强 彈弹 彌弥 後后 從从 愛爱 慶庆 懷怀 拋抛 換换 撈捞 撻挞 擇择 擔担 攤摊 於于 昇升 時时 會会 東东 條条 業业 極极 槤莲 梿莲 樂乐 樓楼 標标 樸朴 檔档 檸柠 歡欢 氣气 沒没 涼凉 湯汤 準准 滷卤 滲渗 滿满 漢汉 漸渐 漿浆 潤润 濃浓 瀏浏 瀨濑 灑洒 灣湾 烏乌 無无 煙烟 熱热 燉炖 燒烧 營营 現现 環环 畢毕 當当 疊叠 發发 盤盘 硤硖 禮礼 種种 簡简 籠笼 粵粤 約约 紅红 細细 組组 結结 給给 經经 網网 線线 編编 緯纬 總总 繡绣 義义 聰聪 腸肠 膠胶 膩腻 膽胆 臘腊 與与 興兴 舊旧 舖铺 鋪铺 荳豆 莊庄 華华 萬万 蓮莲 蔔卜 蔥葱 蔭荫 薦荐 蘇苏 蘭兰 蘿萝 處处 號号 蜆蚬 蝦虾 蟶蛏 裝装 裡里 襯衬 覺觉 覽览 訂订 記记 訪访 設设 註注 評评 試试 詩诗 話话 語语 說说 調调 誠诚 請请 謝谢 議议 譽誉 變变 讓让 讚赞 豐丰 豬猪 貓猫 貴贵 資资 賢贤 賣卖 賦赋 賬账 贊赞 車车 軒轩 軟软 較较 輔辅 輕轻 輪轮 輯辑 輸输 這这 連连 進进 運运 過过 達达 適适 選选 還还 邊边 醬酱 銅铜 銷销 錢钱 錯错 鍋锅 鐵铁 鑊镬 鑼锣 長长 門门 閉闭 開开 間间 關关 陳陈 隊队 際际 隨随 雙双 雜杂 雞鸡 雲云 電电 靈灵 韌韧 韓韩 順顺 預预 頓顿 頭头 題题 類类 風风 飯饭 飲饮 飽饱 餃饺 餅饼 餡馅 館馆 馬马 駱骆 驚惊 鬧闹 魚鱼 鮮鲜 鯪鲮 鳳凤 鴉鸦 鴛鸳 鴦鸯 鴨鸭 鴻鸿 鴿鸽 鹹咸 鹽盐 麵面 麼么 黃黄 點点 龍龙 龜龟 藝艺 軍军 聖圣 臺台 馳驰 團团 飛飞 軌轨 棟栋 誼谊 遊游 觀观 葉叶 頂顶 帳帐 誌志 蕩荡 澤泽 鐘钟 樹树 濱滨 隱隐 駐驻 嶼屿 崙仑 鑽钻 閣阁 碼码 領领 築筑 眾众 統统 欖榄 纜缆 霧雾 補补 獅狮 麗丽 燈灯 紀纪 機机 臨临 灘滩 緊紧 賞赏 盡尽 藍蓝 縣县 靜静 燦灿 偉伟 濕湿 習习 維维 銀银 壇坛 啟启 淨净 體体 漁渔 獸兽 創创 淺浅 宮宫 貿贸 龕龛 崗岗 衛卫 衞卫 徑径 轉转 階阶 欄栏 鏡镜 牆墙 畫画 繞绕 鋼钢 橋桥 繪绘 塗涂 髮发'.split(' ').map(pair=>[pair[0],pair[1]]));
+const guideSearchKey=s=>norm(s.normalize('NFD')).replace(/[\u0300-\u036f]/g,'').replace(/[\u3400-\u9fff]/g,x=>guideVariants.get(x)||x);
+
+// Keep the current point or filtered set centred in the part of the map outside the sheet.
+function guideCamera({frame,narrow,active,tray,project,wideFit=false}){
+ let minZoom=1;
+ // The viewer clamps the camera to the map sheet. Reserve the area under
+ // the tray so southern pins stay above the list on tall phones.
+ function padding(){
+  if(!active()||tray.hidden)return [0,0];
+  const side=!narrow()||(h<=605&&w>h);
+  const right=side?Math.max(0,w-tray.offsetLeft):0;
+  const bottom=side?0:Math.max(0,h-tray.offsetTop);
+  return [right,bottom,wideFit?86:0,minZoom];
+ }
+ function centre(x,y,z){
+  const [right,bottom,inset]=padding();
+  const top=inset||(bottom?88:48);
+  frame(x+right/(2*z),y+(bottom-top)/(2*z),z);
+ }
+ function focus(s){
+  const point=s&&project(s);
+  if(point)centre(...point,Math.max(1.2,unit*zoom));
+ }
+ function fit(list,maxScale=1.6,minScale=wideFit?0:unit,headroom=0){
+  const pts=list.map(project).filter(Boolean);if(!pts.length){mark();return}
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
+  const dx=Math.max(...xs)-x,dy=Math.max(...ys)-y;
+  const [right,bottom]=padding();
+  const width=Math.max(60,w-right-76);
+  const height=Math.max(50,h-bottom-(bottom?148:190)-headroom);
+  const scale=clamp(Math.min(width/(dx||1),height/(dy||1)),minScale,maxScale);
+  if(wideFit)minZoom=Math.min(1,scale/unit);
+  centre(x+dx/2,y+dy/2-headroom/(2*scale),scale);
+ }
+ return {fit,focus,padding};
+}

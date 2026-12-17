@@ -1,7 +1,6 @@
 'use strict';
-// Draw a card directly from the unlabelled map canvas. The four compositions
-// follow the same 3:2 crop so changing a design never moves a landmark.
-function composeCard(paper,image,{style,stamp,place,message,tone,zoom,logo,credit}){
+// Map captures and illustrations share the same 3:2 window in every frame.
+function composeCard(paper,image,{style,stamp,place,message,tone,zoom,logo,credit,dish,dishNo}){
  paper.width=1800;paper.height=1200;
  const c=paper.getContext('2d');
  const paperTone='#fff8e8',red='#bf3928',ink='#132f3c',green='#065751',yellow='#ffe369';
@@ -28,6 +27,10 @@ function composeCard(paper,image,{style,stamp,place,message,tone,zoom,logo,credi
    c.save();c.imageSmoothingEnabled=false;c.drawImage(logo,x,y,s,s);c.restore()
  }
  function source(x,y,col){
+   if(dish){
+     text('香 港 味 道    /    TASTES OF HONG KONG',x,y,'bold 22px Menlo,monospace',col,775);
+     return;
+   }
    if(credit.naturalWidth)c.drawImage(credit,x,y-19,20,20);
    text('Map from Lands Department · © Lands Department, HKSAR / CSDI   ·   © OpenStreetMap contributors',x+27,y,'17px Arial',col,865);
  }
@@ -56,6 +59,10 @@ function composeCard(paper,image,{style,stamp,place,message,tone,zoom,logo,credi
  }
  c.fillStyle=paperTone;c.fillRect(0,0,1800,1200);
  const title=place.trim()||'Hong Kong',note=message.trim();
+ if(dish){
+   const caption=dish.title.filter(s=>s!==title).join('  ·  ');
+   zoom=String(dishNo).padStart(2,'0')+'  /  '+caption.toUpperCase();
+ }
  if(style===0){
    stripe(0);stripe(1179);
    map(54,60,1434,956);
