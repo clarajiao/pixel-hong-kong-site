@@ -357,8 +357,11 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 .soundLocation svg{width:17px;height:17px}
 .soundLocation span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .soundLocation svg:last-of-type{width:15px}
-#tray .soundLocation select{position:absolute;inset:0;height:100%;width:100%;opacity:0;cursor:pointer;font-size:16px}
-.soundLocation:focus-within{outline:2px solid var(--teal);outline-offset:2px;border-radius:8px}
+#tray :is(.soundLocation,.artistPick) select{position:absolute;inset:0;height:100%;width:100%;opacity:0;cursor:pointer;font-size:16px}
+:is(.soundLocation,.artistPick):focus-within{outline:2px solid var(--teal);outline-offset:2px;border-radius:8px}
+.artistPick{position:relative;display:flex;align-items:center;gap:7px;padding:0 12px;margin-top:10px;min-height:42px;background:#ffffff75;border-radius:14px;font-size:14px}
+.artistPick:hover{background:#ffffffb5}
+.artistPick span{margin-left:auto;color:var(--teal);font-size:13px;font-weight:600;white-space:nowrap}
 .songPick{display:flex;gap:14px;align-items:center;text-align:left;width:100%;padding:3px 4px 4px;border-radius:15px;white-space:normal}
 .watchSong{font-weight:600;text-decoration:none;touch-action:manipulation}
 .watchSong .songAction span{font-size:16px;line-height:1}
@@ -380,6 +383,18 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 #radioPanel{position:absolute;z-index:9;right:var(--pad);top:89px;max-width:calc(100vw - 28px)}
 #radioPanel .tuning{font-weight:650;font-size:15px}
 #radioPanel .tuning button{width:36px;flex:none}
+#radioPanel .tuning :is([data-do=openingSource],.openingMV){width:auto;gap:6px;padding:0 11px;background:#ffffff82;white-space:nowrap;font-size:12px}
+.openingMV{display:inline-flex;align-items:center;border-radius:24px;height:36px;color:inherit;text-decoration:none}
+.openingPick{display:flex;align-items:center;gap:10px;font-size:13px;margin-top:10px;padding-left:4px}
+.openingChoices{display:flex;flex:1;gap:4px;border-radius:15px;padding:4px;background:#fff6}
+.openingChoices button{flex:1;flex-direction:column;gap:2px;height:45px;padding:0 4px;min-width:0;border-radius:12px;font-size:14px;line-height:1.15;background:none}
+.openingChoices small{font-size:11px;font-weight:500}
+.openingChoices button:hover,.openingMV:hover{background:#ffffffb0}
+.openingChoices button[aria-pressed=true]{background:var(--teal);color:white}
+#radioPanel .openingChoices{margin-bottom:9px}
+.openingPick button{height:34px;font-size:13px}
+.openingPick small{display:none}
+#radioPanel .tuning [data-do=openingSource] svg{width:15px;height:15px}
 #radioPanel .onAirPlace{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #radioPanel .mediaSlot:has(audio){padding:0 5px 4px}
 #radioPanel iframe.applePlayer{height:152px;background:none}
@@ -388,6 +403,22 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 #radioPanel .tuning svg,.tuning [data-do=nextPick] svg{width:17px;height:17px}
 #radioPanel .tuning button:hover,.tuning [data-do=nextPick]:hover{background:#ffffffb0}
 #radioPanel iframe{width:100%;height:201px;display:block;border-radius:12px;border:0;background:#121823}
+#radioPanel:has(.openingChoices){container-type:inline-size}
+@container (max-width:352px){
+ #radioPanel .tuning{gap:5px}
+}
+@container (max-width:326px){
+ #app #radioPanel .tuning button.startSong{font-size:0;width:36px;gap:0;padding:0}
+}
+@container (max-width:294px){
+ #radioPanel .tuning>svg,#radioPanel .tuning [data-do=openingSource] svg{display:none}
+ #radioPanel .tuning :is([data-do=openingSource],.openingMV){padding:0 6px}
+ #radioPanel .tuning{font-size:13px;padding:0}
+}
+@container (max-width:228px){
+ #radioPanel .tuning:has([data-do=openingSource]) .onAirPlace{display:none}
+ #radioPanel .tuning:has([data-do=openingSource])>svg{display:block;margin-right:auto}
+}
 .map-only #radioPanel{top:var(--pad)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  #musicSwitch,#app #tray[data-tool=sounds],#radioPanel{background:#ebf9f6f0}
@@ -425,6 +456,9 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  .sleeve:before{height:38px;width:38px}
  .songText strong{font-size:15px}
  .songText>span{font-size:13px}
+ .artistPick{padding:0 8px;gap:5px;font-size:13px}
+ .artistPick span{font-size:12px}
+ .artistPick:lang(en) svg:first-child{display:none}
  .songAction{padding-inline:8px;font-size:11px}
  .tuning [data-do=ambience]{padding-inline:8px}
 }
@@ -471,8 +505,8 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 .toolRow button{height:44px;justify-content:flex-start;gap:13px;padding:0 13px;flex:1;border-radius:15px;letter-spacing:.3px;font-size:15px}
 .toolRow button[aria-pressed=true]{color:white;background:var(--teal)}
 .toolRow svg{width:19px;height:19px}
-/* Keep the bottom controls outside the map's pan/zoom surface. When another
-   sheet needs the space, its shortcuts stay in the compact tools menu. */
+/* The main toolbar stays put while a panel opens. Only the alternate
+   single-purpose bars use the header menu to reach the other tools. */
 #mapBar{
  position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);z-index:8;
  display:flex;align-items:center;gap:3px;padding:6px;max-width:calc(100vw - 24px);width:max-content;
@@ -480,53 +514,34 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  box-shadow:0 3px 7px #10394933,0 10px 28px #07303b38,inset 0 1px 1px #ffffffe0;
  -webkit-backdrop-filter:blur(23px) saturate(150%);backdrop-filter:blur(23px) saturate(150%);
 }
-#app:is(.has-tray,.editing,.sailing,.foodPicking) #mapBar,
-#app[data-bar=tools]:not(.has-tray) #dock{display:none}
+#app:is(.editing,.sailing,.foodPicking) #mapBar,
+#app.has-tray:not([data-bar=tools]) #mapBar,
+#app[data-bar=tools] #dock{display:none}
 #mapBar button{padding:0;min-width:0;transition:background-color .16s,transform .16s}
 #mapBar button:active{transform:scale(.95)}
 #mapBar button:focus-visible{outline-color:#227fdf}
-#app[data-bar=tools] #mapBar button:focus-visible{outline:2px solid var(--teal);outline-offset:-3px}
-#app[data-bar=tools] #mapBar.withPins .barMeal button:focus-visible,
-#app[data-bar=tools] #mapBar.withSights .barSight button:focus-visible{outline-color:white}
-#mapBar .hidePins{flex:none;width:40px;height:100%;min-height:44px;border-radius:0 17px 17px 0;position:relative}
-#mapBar .hidePins:before{content:"";position:absolute;left:0;height:52%;border-left:1px solid currentColor;opacity:.3}
-#mapBar .hidePins:hover{background:#0002}
+#app[data-bar=tools] #mapBar button:focus-visible{outline:2px solid var(--bar-focus,var(--teal));outline-offset:-3px}
 
-/* A · Leave the bun and milk tea within reach when the toolbar folds. */
-#app[data-bar=tools]:not(.has-tray) #top-nav{right:var(--pad)}
+/* A · Seven tools on desktop. Narrow screens can fold to the two map guides. */
+#app[data-bar=tools] #top-nav{right:var(--pad)}
 #app[data-bar=tools] #mapBar{
- --bar-size:57px;--bar-width:570px;--bar-close:40px;--bar-ease:.32s cubic-bezier(.2,.85,.24,1);
+ --bar-size:57px;--bar-width:536px;--bar-ease:.32s cubic-bezier(.2,.85,.24,1);
  width:var(--bar-width);transition:width var(--bar-ease),gap var(--bar-ease),padding var(--bar-ease);
 }
-#app[data-bar=tools] #mapBar:is(.withPins,.withSights){width:calc(var(--bar-width) + var(--bar-close))}
-#app[data-bar=tools] #mapBar.withPins.withSights{width:calc(var(--bar-width) + 2 * var(--bar-close))}
 @media(min-width:951px) and (min-height:606px){
  #app[data-bar=tools] #mapBar{max-width:calc(100vw - 456px)}
 }
-#mapBar .barItem,:is(.barMeal,.barSight) :is([data-do=food],[data-do=sights]){
+#mapBar .barItem{
  flex:1 1 0;flex-direction:column;border-radius:18px;height:var(--bar-size);
  font-size:13px;line-height:16px;font-weight:650;gap:4px;background-color:transparent;
-}
-#mapBar .barItem{
- overflow:hidden;transition:flex-grow var(--bar-ease),height var(--bar-ease),opacity .14s .045s,background-color .16s,transform .16s;
+ overflow:hidden;transition:flex-grow var(--bar-ease),height var(--bar-ease),opacity .14s .045s,background-color .16s,color .16s,transform .16s;
 }
 @media(hover:hover){
- #mapBar .barItem:hover,#barToggle:hover,#mapBar:not(.withPins) .barMeal [data-do=food]:hover,
-#mapBar:not(.withSights) .barSight [data-do=sights]:hover{background:white}
- .withPins .barMeal [data-do=food]:hover,
- .withSights .barSight [data-do=sights]:hover{background:#fff3}
+ #mapBar .barItem:hover,#barToggle:hover{background:#ffffff8c}
 }
 #mapBar .barItem svg{width:23px;height:23px;flex-shrink:0}
-:is(.barMeal,.barSight){display:flex;flex:1.12 1 0;min-width:0;align-items:stretch;border-radius:18px;transition:flex-basis var(--bar-ease)}
-.withPins .barMeal{flex-basis:var(--bar-close);background:#b63e23;color:white}
-.withSights .barSight{flex-basis:var(--bar-close);background:#12556b;color:white}
-#mapBar :is(.barMeal,.barSight) :is([data-do=food],[data-do=sights]){position:relative;gap:0;transition:height var(--bar-ease),background-color .16s,transform .16s}
-/* Separate the icon and label vertically before sliding them into a column. */
-:is(.barMeal,.barSight) img,:is(.barMeal,.barSight) span{position:absolute;translate:0;transition:translate .13s ease-out .085s,transform .1s ease-out}
-:is(.barMeal,.barSight) img{width:44px;height:35px;max-width:100%;transform:translateY(-10px);filter:drop-shadow(0 1px 0 #66241242)}
-:is(.barMeal,.barSight) span{transform:translateY(15px)}
-.withPins .barMeal [data-do=food],
-.withSights .barSight [data-do=sights]{border-radius:18px 0 0 18px;font-weight:750}
+#app.drawer:not(.map-only) #mapBar:not(:has([aria-pressed=true])) [data-do=browse],
+#mapBar .barItem:is([aria-pressed=true],[aria-expanded=true]){color:white;background-color:var(--teal);--bar-focus:white}
 #mapBar #barToggle{
  flex:none;width:36px;height:var(--bar-size);gap:0;border-radius:17px;
  transition:width var(--bar-ease),height var(--bar-ease),background-color .16s,transform .16s;
@@ -536,14 +551,9 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 #app[data-bar=tools] #mapBar.folded{
  --bar-size:44px;--bar-width:278px;gap:0;padding:4px;border-radius:23px;
 }
-#mapBar.folded .barItem{flex-grow:0;visibility:hidden;opacity:0;pointer-events:none;transition:flex-grow var(--bar-ease),height var(--bar-ease),opacity .07s,visibility .07s}
-#mapBar.folded :is(.barMeal,.barSight){flex-basis:82px}
-#mapBar.folded.withPins .barMeal,
-#mapBar.folded.withSights .barSight{flex-basis:calc(82px + var(--bar-close))}
-#mapBar.folded :is(.barMeal,.barSight) :is([data-do=food],[data-do=sights]){font-size:14px}
-#mapBar.folded :is(.barMeal,.barSight) :is(img,span){transition-delay:0s,.115s}
-#mapBar.folded :is(.barMeal,.barSight) img{width:40px;height:32px;translate:-17px;transform:translateY(-1px)}
-#mapBar.folded :is(.barMeal,.barSight) span{translate:21px;transform:none}
+#mapBar.folded .barItem:not([aria-pressed]){flex-grow:0;visibility:hidden;opacity:0;pointer-events:none;transition:flex-grow var(--bar-ease),height var(--bar-ease),opacity .07s,visibility .07s}
+#mapBar.folded [data-do=sights],#mapBar.folded #barToggle{margin-left:3px}
+#mapBar.folded .barItem[aria-pressed]{flex-direction:row;gap:5px;font-size:14px}
 #mapBar.folded #barToggle{width:91px;font-size:14px}
 #mapBar.folded #barToggle span{width:56px;opacity:1;transition:width var(--bar-ease),opacity .15s .08s}
 #mapBar.folded #barToggle>svg{transform:none}
@@ -603,25 +613,22 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  #app[data-bar=cards] #mapBar [aria-pressed]{width:72px;height:58px}
  #app[data-bar=cards]:not(.has-tray) .scale{bottom:calc(var(--bottom) + var(--bar-gap))}
  #app[data-bar=tools]:has(#mapBar.folded){--bar-gap:64px}
+ #app[data-bar=tools].has-tray #tray{bottom:calc(var(--bottom) + var(--bar-gap))}
  @media(prefers-reduced-motion:no-preference){
   #app[data-bar=tools] :is(.scale,.zoom,#radioPanel){transition:bottom .32s cubic-bezier(.2,.85,.24,1)}
  }
- #app[data-bar=tools] #mapBar{--bar-width:min(510px,100vw - 24px);--bar-size:52px;--bar-close:37px;padding:5px;gap:1px;border-radius:22px}
- #mapBar .barItem,:is(.barMeal,.barSight) :is([data-do=food],[data-do=sights]){gap:3px;border-radius:16px;font-size:12px}
+ #app[data-bar=tools] #mapBar{--bar-width:min(510px,100vw - 24px);--bar-size:52px;padding:5px;gap:1px;border-radius:22px}
+ #mapBar .barItem{gap:3px;border-radius:16px;font-size:12px}
  #mapBar .barItem svg{width:21px;height:21px}
  #mapBar:not(.folded) #barToggle{width:32px}
- :is(.barMeal,.barSight){border-radius:16px}
- :is(.barMeal,.barSight) img{width:39px;height:31px}
- :is(.barMeal,.barSight) span{transform:translateY(14px)}
- #mapBar .hidePins{width:37px}
- #app.onAir:not(.has-tray) .zoom{bottom:calc(var(--bottom) + var(--bar-gap) + 286px)}
- #app.onAir:not(.has-tray):has(.applePlayer) .zoom{bottom:calc(var(--bottom) + var(--bar-gap) + 236px)}
+ #app.onAir:has(#radioPanel .openingChoices){--opening-gap:62px}
+ #app.onAir:not(.has-tray) .zoom{bottom:calc(var(--bottom) + var(--bar-gap) + 286px + var(--opening-gap,0px))}
+ #app.onAir:not(.has-tray):has(.applePlayer) .zoom{bottom:calc(var(--bottom) + var(--bar-gap) + 236px + var(--opening-gap,0px))}
  #app.onAir:not(.has-tray):has(.mediaSlot .watchSong) .zoom{bottom:calc(var(--bottom) + var(--bar-gap) + 148px)}
- #app.onAir:not(.has-tray):has(.mediaSlot audio) .zoom{bottom:calc(var(--bottom) + var(--bar-gap) + 116px)}
+ #app.onAir:not(.has-tray):has(.mediaSlot audio) .zoom{bottom:calc(var(--bottom) + var(--bar-gap) + 116px + var(--opening-gap,0px))}
 }
 @media(max-width:380px){
  [data-bar=tools] #mapBar:not(.folded) button:lang(en){font-size:10px;letter-spacing:-.2px}
- #mapBar.withPins:not(.folded) #barToggle{width:27px}
  #app[data-bar=cards] #mapBar.withPins [aria-pressed]{width:62px}
  [data-bar=cards] #mapBar [data-do=food]{font-size:12px;padding:0 3px 0 6px;gap:1px}
  [data-bar=sign] #mapBar [data-do=food]{gap:6px;padding-right:8px}
@@ -631,10 +638,15 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 @media(max-height:480px) and (orientation:landscape){
  #app.onAir #radioPanel{bottom:16px}
  #app.onAir #mapBar{left:10px;transform:none;max-width:calc(100vw - 304px)}
- #app[data-bar=tools].onAir #mapBar:not(.folded) button:lang(en){font-size:10px;letter-spacing:-.3px}
- #app.drawer:not(.map-only) #mapBar{display:none}
- #app.drawer:not(.map-only):not(.editing,.sailing,.foodPicking) #dock{display:block}
+ #app.drawer:not(.map-only,[data-bar=tools]) #mapBar{display:none}
+ #app.drawer:not(.map-only,[data-bar=tools],.editing,.sailing,.foodPicking) #dock{display:block}
  #app.drawer:not(.map-only) #places-nav{max-height:calc(100dvh - 35px)}
+}
+@media(max-height:360px){
+ #app.onAir #radioPanel:has(.openingChoices){bottom:6px;padding-block:5px}
+ #radioPanel:has(.openingChoices) .tuning,#radioPanel .openingChoices{margin-bottom:5px}
+ #radioPanel .openingChoices button{height:32px;font-size:13px}
+ #radioPanel .openingChoices small{display:none}
 }
 @media(max-height:480px) and (orientation:landscape) and (max-width:625px){
  #app[data-bar=sign].onAir #mapBar span{display:none}
@@ -642,18 +654,9 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  #app[data-bar=sign].onAir #mapBar strong{font-size:15px}
  #app[data-bar=sign].onAir #mapBar img{width:45px}
 }
-@media(max-height:480px) and (orientation:landscape) and (max-width:625px){
- #app[data-bar=tools].onAir #mapBar:not(.folded){
-   display:grid;grid-template-columns:repeat(4,1fr);padding:3px;--bar-size:46px;
- }
-
- #app[data-bar=tools].onAir #mapBar:not(.folded)>.barItem{gap:1px}
- #app[data-bar=tools].onAir #mapBar:not(.folded) #barToggle{grid-column:4;grid-row:2;height:100%}
- #app[data-bar=tools].onAir #mapBar .hidePins{width:34px}
- #app[data-bar=tools].onAir #mapBar:not(.folded) :is(.barMeal,.barSight) img{height:27px;width:34px}
-}
 @media(max-height:480px) and (orientation:landscape) and (max-width:559px){
  #app.onAir #radioPanel{width:230px}
+ #app.onAir #radioPanel:has(.openingChoices){padding-inline:7px}
  #app.onAir #mapBar{max-width:calc(100vw - 264px)}
  #app[data-bar=cards].onAir #mapBar [aria-pressed]{width:55px}
  #app[data-bar=cards].onAir #mapBar [data-do=food]{padding-inline:3px;gap:0;font-size:12px}
@@ -662,9 +665,6 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  #app.onAir #mapBar.folded #barToggle{width:64px;font-size:12px}
  #app.onAir #mapBar.folded #barToggle span{width:33px}
  #app.onAir #barToggle span svg{display:none}
- #app.onAir #mapBar.folded :is(.barMeal,.barSight) img{width:32px;height:26px;translate:-14px}
- #app.onAir #mapBar.folded :is(.barMeal,.barSight) span{translate:17px}
- #app.onAir #mapBar.folded :is(.barMeal,.barSight) :is([data-do=food],[data-do=sights]){font-size:12px}
 }
 #app #toaster{z-index:15}
 #foodPins,#sightPins{position:absolute;inset:0;pointer-events:none;isolation:isolate;overflow:hidden}
@@ -689,6 +689,11 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 .mealPin:hover,.mealPin.selectedMeal{background:#103e49;box-shadow:0 0 0 5px #fff9,0 5px 13px #0b263577;z-index:1}
 #app #tray:is([data-tool=food],[data-tool=sights]){padding:16px;background:linear-gradient(135deg,#fbfffeeb,#e6f6f0ce);border-radius:25px;display:flex;flex-direction:column;min-height:0}
 #tray:is([data-tool=food],[data-tool=sights]) .tray-head{gap:10px;justify-content:flex-start;margin:0 0 12px}
+#tray [data-do=guideFit]{display:inline-flex;flex:none;align-items:center;gap:5px;width:auto;height:32px;padding:0 8px;border-radius:12px;background:#114c5010;color:var(--teal)}
+#tray [data-do=guideFit] small{font-size:12px;font-weight:600;line-height:1.25;color:inherit}
+#tray [data-do=guideFit]:hover{background:#cee9e1}
+#tray [data-do=guideFit]:disabled{opacity:.55}
+#tray [data-do=guideFit] svg{width:15px;height:15px}
 #tray:is([data-tool=food],[data-tool=sights]) [data-do=exit]{margin-left:auto;flex:none}
 #tray:is([data-tool=food],[data-tool=sights]) .showPins{width:auto;border-radius:20px;background:#d7eee7;color:#005e56;font-size:13px;padding:0 11px;gap:5px}
 #tray:is([data-tool=food],[data-tool=sights]) .showPins svg{width:16px;height:16px}
@@ -834,7 +839,7 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  #top-nav{right:var(--pad)}
  #dock{top:120px}
  #app.map-only #dock,#app.has-tray #dock{top:var(--pad)}
- #app.has-tray #top-nav .languages{margin-right:50px}
+ #app.has-tray:not([data-bar=tools]) #top-nav .languages{margin-right:50px}
  #app #top-nav #about{top:107px;right:50px}
  #app.has-tray #top-nav #about{display:none}
  #toolList{right:50px;top:0;max-height:calc(100dvh - 148px)}
@@ -845,7 +850,7 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  .pickBar span{grid-column:1/-1;font-size:13px}
 }
 @media(max-width:380px){
- #app.has-tray #top-nav .languages{display:none}
+ #app.has-tray:not([data-bar=tools]) #top-nav .languages{display:none}
  #tray #mealCategory{font-size:12px;padding-inline:3px;width:32%}
  #tray input#mealFilter{font-size:13px;padding-left:29px}
  .mealSearch svg{left:8px}
@@ -856,14 +861,22 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  .mealFoot button{padding-inline:8px}
 }
 @media(max-height:605px) and (orientation:landscape){
+ /* Keep a consistent left lane for the bar and a right lane for the sheet. */
+ #app[data-bar=tools] #mapBar{left:10px;transform:none;max-width:calc(100vw - min(47vw,390px) - 34px)}
+ #app[data-bar=tools].has-tray #tray{bottom:var(--bottom);max-width:min(47vw,390px)}
+ #app[data-bar=tools].drawer #places-nav{max-height:calc(100dvh - var(--bottom) - var(--bar-gap) - var(--pad))}
  #app #tray:is([data-tool=food],[data-tool=sights]),#app #tray[data-tool=food]:has(#mealForm){width:min(47vw,390px);max-height:calc(100dvh - 94px)}
  #dock,#app.has-tray #dock{top:var(--pad)}
- #app:not(.map-only) #top-nav{right:calc(var(--pad) + 50px)}
+ #app:not(.map-only,[data-bar=tools]) #top-nav{right:calc(var(--pad) + 50px)}
  #app.has-tray #top-nav .languages{margin-right:0}
  #app #top-nav #about{position:static}
  #toolList{right:0;top:50px;max-height:calc(100dvh - 84px)}
  .pickBar{padding:6px 10px}
  .mealFoot button{padding-inline:9px}
+}
+@media(max-height:605px) and (orientation:landscape) and (max-width:760px){
+ #app[data-bar=tools] #mapBar:not(.folded) button:lang(en){font-size:10px;letter-spacing:-.3px}
+ #app[data-bar=tools] #mapBar:not(.folded){padding:3px;--bar-size:46px}
 }
 @media(min-width:951px) and (min-height:606px){
  .map-only #tray,.map-only #radioPanel{top:calc(var(--pad) + var(--hub) + 12px)}
@@ -947,8 +960,7 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 .wayStops b{border-radius:50%;background:var(--teal);color:white;font-size:12px;line-height:22px;text-align:center;width:22px;height:22px}
 .waySearch button{border-radius:11px;height:41px}
 .wayFilters{margin:7px 0}
-.wayFilters output{font-size:13px;font-weight:bold;min-width:33px;text-align:center}
-#tray .wayFilters select{height:36px;padding:5px;font-size:14px}
+#tray .wayFilters select{height:36px;min-width:0;padding:5px;font-size:14px;text-overflow:ellipsis}
 #rider{max-width:70vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 @media(max-width:950px),(max-height:605px){
  #tray:has(.wayMenu) .tray-head{margin-bottom:5px}
@@ -1020,7 +1032,6 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 .seaFilters button{border-radius:12px;min-height:32px;font-size:13px;background:#ffffff80;flex:1;padding:4px 6px}
 .seaFilters button[aria-pressed=true],.seaDays button[aria-pressed=true]{background:#066b60;color:white}
 .seaHeading,.seaBack{justify-content:space-between;font-weight:650;color:var(--teal);font-size:14px;margin:15px 0 8px}
-.seaHeading output{font:600 13px var(--code)}
 .seaList{display:grid;gap:6px}
 .seaList button{background:#ffffffaf;padding:8px;border-radius:16px}
 .seaList img{width:67px;height:54px;object-fit:cover;border-radius:10px;flex:none}
@@ -1208,23 +1219,17 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  .trailCabin .trailGallery img{height:72px}
 }
 
-/* Two independent map guides stay available when the tools fold. */
+/* Both guide shortcuts stay available when the tools fold. */
 @media(max-width:520px),(max-height:480px) and (orientation:landscape) and (max-width:690px){
  #app[data-bar=tools] #mapBar.folded{--bar-width:214px}
- #mapBar.folded #barToggle{width:55px;font-size:12px}
- #mapBar.folded #barToggle span{width:34px}
+ #mapBar.folded #barToggle{width:60px;font-size:12px}
+ #mapBar.folded #barToggle span{width:34px;justify-content:center}
  #mapBar.folded #barToggle span svg{display:none}
- #mapBar.folded :is(.barMeal,.barSight) img{width:34px;height:28px;translate:-15px}
- #mapBar.folded :is(.barMeal,.barSight) span{translate:18px}
- #mapBar.folded :is(.barMeal,.barSight) :is([data-do=food],[data-do=sights]){font-size:12px}
- #app[data-bar=tools] #mapBar:not(.folded) .hidePins{display:none}
- #mapBar:not(.folded) :is(.barMeal,.barSight){flex-basis:0}
- #mapBar:not(.folded) :is(.barMeal,.barSight) button{border-radius:16px}
+ #mapBar.folded .barItem[aria-pressed]{font-size:12px;gap:3px}
  #app[data-bar=tools] #mapBar:not(.folded) button:lang(en){font-size:10px;letter-spacing:-.2px}
 }
-@media(max-height:480px) and (orientation:landscape) and (max-width:590px){
- #app.onAir #mapBar.folded:is(.withPins,.withSights) :is(.barMeal,.barSight) img{translate:0}
- #app.onAir #mapBar.folded:is(.withPins,.withSights) :is(.barMeal,.barSight) span{display:none}
+@media(max-width:350px){
+ #mapBar:not(.folded) .barItem:lang(en) span{transform:scaleX(.9)}
 }
 .sightPin{
  position:absolute;pointer-events:auto;transform:translate(-50%,-100%);
@@ -1258,8 +1263,10 @@ progress{accent-color:#017e6b;height:7px;width:100%}
 #tray .resetSights{padding:15px 0;width:100%;color:var(--teal)}
 .sightDetail figure{margin:0;position:relative}
 .sightDetail img{display:block;width:100%;height:clamp(115px,21dvh,181px);border-radius:16px;object-fit:cover}
-.sightDetail figcaption{position:absolute;right:6px;bottom:6px;max-width:calc(100% - 12px);padding:4px 7px;background:#09212aca;border-radius:9px;color:white;font-size:10px}
+.sightDetail figcaption{position:absolute;right:6px;bottom:6px;display:flex;gap:4px;white-space:nowrap;max-width:calc(100% - 12px);padding:4px 7px;background:#09212aca;border-radius:9px;color:white;font-size:10px}
 .sightDetail figcaption a{color:white;text-decoration:none}
+.sightDetail figcaption a:first-child{overflow:hidden;text-overflow:ellipsis}
+.sightDetail figcaption a:last-child{flex:none}
 .sightDetail figcaption a:hover{text-decoration:underline}
 .sightTitle{margin:16px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:9px}
 .sightTitle a{flex:none;background:#d2ece5;border-radius:18px;display:flex;color:#005a54;align-items:center;justify-content:center;width:47px;height:40px}
@@ -1279,6 +1286,19 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  #sightCount{display:none}
 }
 #tray #sightReset{width:auto;border-radius:12px;padding:0 8px;font-size:12px;background:#d6ece9;color:#005e56}
+/* Keep the centre of the street visible above an open list. */
+@media(max-width:950px) and (orientation:portrait){
+ #app[data-bar=tools] #tray:has(#mealList,#sightList,#wayList){max-height:max(204px,50dvh - var(--bottom) - var(--bar-gap) - 8px)}
+ #app #tray:has(#mealList,#sightList) .tray-head{gap:6px;margin-bottom:7px}
+}
+@media(max-width:950px) and (orientation:portrait) and (max-height:760px){
+ #app #tray:has(#mealList,#sightList){padding-block:9px}
+ #tray:has(#mealList) .mealFine{display:none}
+}
+@media(max-width:395px),(max-height:605px) and (orientation:landscape){
+ #tray:has(#sightReset:not([hidden])) .showPins svg{display:none}
+ #tray:has(#sightReset:not([hidden])) #sightCount{display:none}
+}
 #tray .sightAreas button:lang(en){padding-inline:4px}
 #tray #sightType{min-width:94px;padding-inline:5px}
 #tray #sightType:lang(en){min-width:99px}

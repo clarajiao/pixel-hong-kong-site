@@ -102,8 +102,8 @@ async function showGoogleRating(host,placeId){
  }catch{foodGoogleLoader=null}
 }
 
-function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,hidden,open,changed,comparing}){
- const key='phk.food.1',state={enabled:false,changes:{}};
+function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,hidden,open,changed}){
+ const key='phk.food.1',state={changes:{}};
  const {parse,read,project,coords,validPoint,link}=foodData;
  // The editor publishes a vetted list. Visitors always start with blank personal notes.
  const editorial=new Map(foodGuide.map(s=>[s.id,s]));
@@ -112,7 +112,6 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
  let rows=new Map(base);
  try{
   const local=JSON.parse(localStorage.getItem(key)||'{}');
-  state.enabled=!comparing&&local.enabled===true;
   for(const [id,raw] of Object.entries(local.changes||{})){
    if(!/^[\w-]+$/.test(id)||Object.hasOwn(Object.prototype,id))continue;
    if(raw===null){state.changes[id]=null;rows.delete(id);continue}
@@ -156,25 +155,20 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
   try{localStorage.setItem(key,JSON.stringify(state));return true}
   catch{notify(t('儲存空間不足，請匯出備份','Storage unavailable. Export a backup.'));return false}
  }
- function toggle(next=!state.enabled){
-  state.enabled=next;
-  if(!comparing)persist();
-  last='';mark();changed();
-  if(active()&&mode==='list')render();
- }
  function start(id=''){
   if(!rows.has(id))id='';
   if(!id||!active())resetSearch();
   else if(mode==='list')listTop=el('mealList').scrollTop;
+  if(id&&mode==='list')camera.remember();
   current=id;mode=id?'detail':'list';
-  if(!state.enabled)toggle(true);
   if(!active())open();else render();
-  if(id)focusShop(rows.get(id));else fit([...rows.values()]);
+  if(id)focusShop(rows.get(id));
  }
- const {focus:focusShop,fit,padding}=guideCamera({frame,narrow,tray,
+ const camera=guideCamera({frame,narrow,tray,
   active:()=>active()&&mode!=='edit',project:s=>s.lat?project(s):null});
+ const {focus:focusShop,fit,padding}=camera;
  function draw(){
-  layer.hidden=!state.enabled||hidden()||picking();
+  layer.hidden=hidden()||picking();
   layer.inert=active()&&mode==='edit';
   if(layer.hidden)return [];
   const signature=[w,h,cx,cy,zoom,current,active(),language.english].join('/');
@@ -187,8 +181,9 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
    const [x,y]=screen(project(s));
    if(x< -30||x>w+30||y< -10||y>h+50)continue;
    const g=groups.find(a=>Math.abs(a.x-x)<46&&Math.abs(a.y-y)<44);
-   if(g)g.shops.push(s);else groups.push({x,y,shops:[s]});
+   if(g)g.shops.push(s);else groups.push({x,y,baseX:x,baseY:y,shops:[s]});
   }
+  if(active()&&mode==='list')revealCoveredPin(groups,tray);
   layer.replaceChildren(...groups.map(({x,y,shops},k)=>{
    const b=document.createElement('button'),s=shops[0],count=shops.length;
    b.dataset.eat=k;b.className='mealPin '+s.type+(s.id===current&&active()?' selectedMeal':'');
@@ -197,6 +192,7 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
    b.innerHTML=count>1?'<b>'+count+'</b>':dish(s.type);
    return b;
   }));
+  drawGuideLeaders(layer,groups);
   return groups;
  }
  layer.onclick=e=>{
@@ -213,17 +209,18 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
   mode=modeName;current=id;last='';render();mark();draw();
  }
  function leave(){
+  camera.reset();
   picker.hidden=true;app.classList.remove('foodPicking');mode='list';current='';last='';draft=null;resetSearch();
  }
  function back(){
   if(mode==='pick'){go('edit');return true}
   if(mode==='edit'){go(current?'detail':'list');return true}
-  if(mode==='detail'){go('list','');fit(matches||[...rows.values()]);return true}
+  if(mode==='detail'){camera.back();go('list','');return true}
   return false;
  }
  function header(text){
   return `<div class="tray-head">${mode!=='list'?tagged('foodBack','next',t('返回','Back'),'mealBack'):''}
-    <h2>${text}</h2>${mode==='list'?`<small id="mealCount" aria-live="polite"></small>`:''}
+    <h2>${text}</h2>${mode==='list'?guideFitButton('mealCount',i,t):''}
     ${mode==='edit'?tagged('exit','close',t('關閉','Close')):
      `<button data-do="exit" class="showPins" title="${t('收起清單，保留美食標記','Keep food pins on the map')}">${i('map')}${t('地圖','Map')}</button>
      ${tagged('hideFood','close',t('關閉美食圖層','Close food layer'))}`}</div>`;
@@ -242,15 +239,16 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
  }
  function listItems(items=[...rows.values()]){
   const q=searchKey(filter);
-  const list=items.filter(s=>{
+  const list=camera.nearby(items.filter(s=>{
    if(category&&s.type!==category)return false;
    if(!q)return true;
    const entry=editorial.get(s.id);
    const fields=[s.name,s.en,s.address,s.addressEn,s.review,...types[s.type],
     entry?.review,entry?.aliases,...(entry?.note||entry?.pick||[])];
    return fields.some(value=>value&&searchKey(value).includes(q));
-  });
+  }));
   matches=q||category?list:null;last='';
+  el('mealCount').parentElement.disabled=!list.some(s=>s.lat);
   el('mealCount').textContent=list.length+' '+t('間','spots');
   el('mealList').innerHTML=list.map(s=>`<button data-shop="${s.id}">${badge(s)}
     <span><strong>${escape(title(s))}</strong><small>${escape(address(s)||types[s.type][language.english?1:0])}</small></span>
@@ -260,7 +258,7 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
  function applySearch(){
   filter=el('mealFilter').value;category=el('mealCategory').value;
   listTop=el('mealList').scrollTop=0;
-  listItems();fit(matches||[...rows.values()]);
+  listItems();mark();
  }
  // Only the original guide listing can supply pictures. An edited review is
  // fine, but an imported or repurposed listing must not inherit a gallery.
@@ -420,7 +418,7 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
    })[err.message]||t('請核對輸入資料','Check the details'))}
    if(!s.lat&&(!current||rows.get(current)?.lat))return choosePoint();
    const id=current||newId();s.id=id;
-   state.changes[id]=s;rows.set(id,s);state.enabled=true;
+   state.changes[id]=s;rows.set(id,s);
    if(!current)resetSearch();else if(matches)matches=matches.map(item=>item.id===id?s:item);
    persist();changed();draft=null;go('detail',id);focusShop(s);
   };
@@ -474,9 +472,9 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
     }
     s.id=id;state.changes[id]=s;rows.set(id,s);seen.set(match(s),id);count++;
    }
-   resetSearch();last='';state.enabled=true;
+   resetSearch();last='';
    const ok=persist();changed();
-   if(active()&&mode==='list'){render();fit([...rows.values()]);mark()}
+   if(active()&&mode==='list'){render();mark()}
    if(ok)notify(t(`已匯入 ${count} 間，略過 ${skipped} 間`,`${count} imported · ${skipped} skipped`));
   }catch{notify(t('請選擇含店名的 CSV 或 JSON 清單','Choose a CSV or JSON list with names'))}
   if(el('mealFile'))el('mealFile').value='';
@@ -485,6 +483,7 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
   if(!active())return;
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.do==='foodBack')return back();
+  if(b.dataset.do==='guideFit')return fit(matches||[...rows.values()]);
   if(b.dataset.shop)return start(b.dataset.shop);
   if(b.hasAttribute('data-dish'))return openPhoto(rows.get(current),Number(b.dataset.dish));
   if(b.dataset.stars){draft.rating=+b.dataset.stars;updateStars();return}
@@ -506,5 +505,5 @@ function makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,active,h
    el('mealForm').querySelector('[type=submit]').focus();
   }else if(action==='cancel')back();
  };
- return {titles:()=>Array.from(rows.values(),title),count:()=>rows.size,enabled:()=>state.enabled,picking,padding,toggle,start,render,draw,back,leave};
+ return {titles:()=>Array.from(rows.values(),title),count:()=>rows.size,picking,padding,start,render,draw,back,leave};
 }

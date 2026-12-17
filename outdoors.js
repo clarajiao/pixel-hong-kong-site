@@ -1,5 +1,5 @@
 'use strict';
-function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}){
+function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview,remember}){
  const {piers,ferries,legs,trails,fold}=outdoorsData;
  // Compact map labels. The full boarding locations are available on the ticket.
  const short={
@@ -54,9 +54,9 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}
   const link=(k,key,icon,title,reverse=false)=>key?`<button data-do="pickRoute" data-mode="${k}" data-route="${key}" data-back="${reverse}" aria-label="${title}" title="${title}">${i(icon,19)}</button>`:'';
   return link('ferry',boat,'boat',t('查看航線','Show ferry'),back)+link('hike',hikes[id],'hike',t('行山路線','Show trail'));
  }
- const selected={ferry:'',hike:'hk_8'};
+ const selected={ferry:'',hike:''};
  let listTop=0,day,showSchedule=false;
- let reversed=false,browsing=false,query='',group='',level='';
+ let reversed=false,returnView=null,query='',group='',level='';
  const numerals=['','一','二','三','四','五','六','七','八','九','十','十一','十二'];
  const simplified=new Map(fold.match(/../gu).map(pair=>[...pair]));
  const normal=s=>[...s.toLowerCase()].map(c=>simplified.get(c)||c).join('').replace(/[\s·'’_()（）.\-→、]/g,'');
@@ -88,18 +88,17 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}
    f.stops.includes(302)?'橋咀洲 橋嘴洲 Sharp Island':'',f.stops.includes(304)?'鹽田梓':'',f.stops.includes(303)?'半月灣 Half Moon Bay':'',f.ref==='k02'||f.ref==='k15'?'東龍島 东龙岛':'',f.stops.includes(1103)?'馬灣 马湾':''].join(' ')));
  }
  function choose(k,id,back=false){
-  if(k==='ferry'&&(!id||id==='all')){
-   reset();open(k);return true;
-  }
-  if(id==='all'){
-   open(k);browsing=true;chooser(k);return true;
+  if(id==='all'||!id){
+   reset();open(k,!id);return true;
   }
   const item=(k==='ferry'?sailings:walks).get(id);
   if(!item)return false;
-  if(k==='ferry'&&browsing&&tray?.querySelector('.seaSearch'))listTop=tray.scrollTop;
-  else{query=group=level='';listTop=0}
+  if(tray?.querySelector('#wayList')){
+   listTop=tray.scrollTop;
+   returnView=remember();
+  }else if(!selected[k])reset();
   day=undefined;showSchedule=false;
-  selected[k]=id;reversed=!!(back&&item.swap);browsing=false;
+  selected[k]=id;reversed=!!(back&&item.swap);
   open(k);return true;
  }
  function route(k,id=selected[k]){
@@ -151,11 +150,11 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}
   if(!hike)panel(t('搭一程','Hop on!'),tabs+`<div class="waySearch seaSearch">
     ${i('search',17)}<input type="search" id="wayQuery" autocomplete="off" aria-label="${prompt}" placeholder="${prompt}" value="${escape(query)}">
    </div><div class="seaFilters">${filters.map(([key,v])=>`<button data-group="${key}" aria-pressed="${key===group}">${v}</button>`).join('')}</div>
-   <div class="seaHeading">${t('選擇航線','Choose a route')}<output id="wayCount"></output></div><div id="wayList" class="wayList seaList"></div>`);
+   <div class="seaHeading">${t('選擇航線','Choose a route')}${guideFitButton('wayCount',i,t)}</div><div id="wayList" class="wayList seaList"></div>`);
   else panel(t('選行山路線','Choose a trail'),`<div class="waySearch">
-    ${tagged('routeBack','back',t('返回路線','Back to route'))}<input type="search" id="wayQuery" autocomplete="off" aria-label="${prompt}" placeholder="${prompt}" value="${escape(query)}">
+    <input type="search" id="wayQuery" autocomplete="off" aria-label="${prompt}" placeholder="${prompt}" value="${escape(query)}">
    </div><div class="wayFilters">${select('wayGroup',hike?t('所有地區','All areas'):t('所有航線','All services'),options,group)}
-   ${hike?select('wayLevel',t('所有難度','All levels'),levels,level):''}<output id="wayCount"></output></div><div id="wayList" class="wayList"></div>`);
+   ${select('wayLevel',t('所有難度','All levels'),levels,level)}${guideFitButton('wayCount',i,t)}</div><div id="wayList" class="wayList"></div>`);
   function results(){
    const terms=query.trim().split(/\s+/).map(normal).filter(Boolean);
    const matches=r=>terms.every(s=>index.get(r.id).includes(s));
@@ -163,14 +162,24 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}
     bySea.filter(f=>(!group||seaGroup(f)===group)&&matches(f));
    const full=hike&&!level&&(!group||group==='long')?long.map(id=>walks.get(id)).filter(matches):[];
    const head=s=>`<h3>${s}</h3>`;
-   el('wayCount').textContent=String(rows.length);
    const matchesOnMap=rows.length?rows:full;
+   el('wayCount').textContent=String(matchesOnMap.length);
+   el('wayCount').parentElement.disabled=!matchesOnMap.length;
+   const distance=new Map();
    preview(k,matchesOnMap.map(item=>{
     const r=route(k,item.id);
+    // Compare boarding points for ferries, and the path itself for a hike.
+    let nearest=Infinity;
+    for(const [x,y] of hike?r.pts:r.labels.map(p=>p.slice(2,4))){
+     nearest=Math.min(nearest,(x+X0-cx)**2+(y+Y0-cy)**2);
+    }
+    distance.set(item.id,nearest);
     return {id:r.id,paths:r.paths||[r.pts],color:colour(k,item),labels:r.labels};
    }));
-   el('wayList').innerHTML=(full.length?head(t('四大長徑 · 全程','Full-length trails'))+full.map(r=>row(k,r)).join('')+head(t('路線及分段','Trails and stages')):'')+
-    rows.map(r=>hike?row(k,r,colour(k,r)):seaRow(r,terms)).join('')||`<p class="hint">${t('找不到路線，請試其他地名或篩選條件。','No matches. Try another name or filter.')}</p>`;
+   rows.sort((a,b)=>distance.get(a.id)-distance.get(b.id));
+   const lines=rows.map(r=>hike?row(k,r,colour(k,r)):seaRow(r,terms));
+   if(full.length)lines.splice(group||terms.length?0:3,0,head(t('四大長徑 · 全程','Full-length trails')),full.map(r=>row(k,r)).join(''),head(t('路線及分段','Trails and stages')));
+   el('wayList').innerHTML=lines.join('')||`<p class="hint">${t('找不到路線，請試其他地名或篩選條件。','No matches. Try another name or filter.')}</p>`;
   }
   el('wayQuery').oninput=e=>{query=e.target.value;results()};
   if(hike)el('wayGroup').onchange=e=>{group=e.target.value;results()};
@@ -181,7 +190,7 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}
   };
   if(hike)el('wayLevel').onchange=e=>{level=e.target.value;results()};
   results();
-  if(!hike)tray.scrollTop=listTop;
+  tray.scrollTop=listTop;
  }
 
  function seaRow(f,terms){
@@ -265,27 +274,22 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}
     list(t('四大長徑','Long trails'),long.filter(id=>id!==stage.id).map(id=>row('hike',walks.get(id))));
  }
  function render(k,tabs){
-  if(k==='ferry'&&!selected.ferry)browsing=true;
-  if(browsing){chooser(k,tabs);return}
+  if(!selected[k]){chooser(k,tabs);return}
   const hike=k==='hike';
   const content=hike?pathCard(walks.get(selected.hike)):ticket(sailings.get(selected.ferry),route(k));
   panel(hike?t('行山路線','Hiking trails'):t('渡輪航線','Ferry crossing'),content);
  }
  function back(k){
-  if(k==='ferry'){
-   if(!selected.ferry)return false;
-   selected.ferry='';reversed=false;open(k);return true;
-  }
-  if(!browsing)return false;
-  browsing=false;tray.scrollTop=0;open(k);
-  tray.querySelector('.wayMenu')?.focus({preventScroll:true});
+  if(!selected[k])return false;
+  selected[k]='';reversed=false;
+  returnView?.();returnView=null;
+  open(k,true);
   return true;
  }
  function handle(b,k,r){
   switch(b.dataset.do){
-   case 'routeList':if(k==='ferry')return back(k);
-    browsing=true;tray.scrollTop=0;chooser(k);if(innerWidth>950)el('wayQuery').focus({preventScroll:true});break;
-   case 'routeBack':back(k);break;
+   case 'routeList':return back(k);
+   case 'guideFit':
    case 'routeFit':fit(r.pts);break;
    case 'wayStop':fit([r.labels[+b.dataset.index].slice(2,4)]);break;
    case 'reverse':if(k==='ferry'&&sailings.get(r.id).swap){showSchedule=tray.querySelector('.seaDetails').open;reversed=!reversed;open(k,true)}break;
@@ -299,7 +303,7 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview}
   }
   return true;
  }
- function reset(){selected.ferry='';reversed=browsing=showSchedule=false;query=group=level='';listTop=0;day=undefined}
+ function reset(){selected.ferry=selected.hike='';returnView=null;reversed=showSchedule=false;query=group=level='';listTop=0;day=undefined}
  function onboard(r){
   if(r.key==='hike'){
    const walk=walks.get(r.id);

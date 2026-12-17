@@ -103,6 +103,7 @@ const sightShots={
  chilin:[['蓮池前院','Lotus pond courtyard','在准許攝影的院落隔池平拍木殿，讓蓮葉落在前景。','Where permitted, look across the pond towards the timber hall with lotus leaves in front.']],
  garden:[['衙府外的園徑','Garden path near the yamen','沿園徑找一道門洞，站遠一些，讓門洞框住衙府的瓦頂。','Look through a gateway from the garden path. Step back until it frames the tiled roof of the yamen.']],
  'kai-tak':[['主場館外步道','Stadium walkway','沿場館外圍斜拍，讓反光的外牆由亮轉暗，留一位行人作比例。','Look along the curve of the façade as it changes from light to dark. A passer-by gives it scale.']],
+ hkbu:[['逸夫校園長廊','Li Promenade, Shaw Campus','在開放時段從商學大樓三樓的長廊一端拍攝，讓玻璃天篷和兩側的植物把視線帶向遠處。','When open to visitors, look along the third-floor promenade at the business building. Use the canopy and plants as leading lines.']],
  polyu:[['創新樓前步道','Path outside Innovation Tower','在開放的步道取一角紅磚作前景，把白色弧線斜放在後方。','From an accessible path, place red brick in one corner and the white curves diagonally behind.']],
  hkust:[['校園向海的平台','Seaward campus terrace','在訪客可到的觀景位置向牛尾海拍，讓山坡帶出水面上的小島。','From a terrace open to visitors, follow the slope down to the islands in Port Shelter.']],
  heritage:[['城門河旁步道','Shing Mun River path','從河畔步道回望博物館，用河邊樹梢框住連綿的屋頂。','Turn from the riverside path towards the museum and frame its roofline between the trees.']],

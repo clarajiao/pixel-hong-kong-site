@@ -6,7 +6,7 @@ const soundtrack=(()=>{
   tracks[key]={key,title,artist,album,id,video,stamp};
  }
  song('hongkong','Hong Kong','The Weeknd','6829122413','6829122414','hX9S94XsySk');
- // The official MV plays on its watch page but rejects embedded playback (150).
+ // The official MV rejects embeds (150). The Apple Music widget still works.
  tracks.hongkong.watchOnly=true;
  song('tin','下一站天后','Twins','543651299','543651849','YHpdVHr2-X4','01');
  song('mong','油尖旺金毛玲','Serrini','1457944906','1457944910','HJ8FREaoyVo','05');
@@ -56,26 +56,60 @@ const soundtrack=(()=>{
  song('glory','光輝歲月','Beyond','1464503952','1464504134',null);
  song('photo','沙龍','陳奕迅','1443774258','1443774319',null,'05');
 
+ // Four Heavenly Kings. Keep the Apple catalogue versions available even
+ // when the corresponding official video cannot play in an iframe.
+ song('endless','對你愛不完','郭富城','1726106312','1726106313','PwRbkDRG_vk');
+ song('quiet','我是不是該安靜的走開','郭富城','1726103017','1726103018','ZPp_rvDB-pY','05');
+ song('wild','狂野之城','郭富城','201659556','201659625',null,'01');
+ song('calling','愛的呼喚','郭富城','68677240','68674254','SyzFsH4fcHk','06');
+ song('sing','唱這歌','郭富城','269735238','269735258','UPB035PllHU','01');
+ song('sakura','Para Para Sakura','郭富城','201543663','201543721',null,'06');
+
+ song('tonight','今夜妳會不會來','黎明','1443389436','1443394752',null,'05');
+ // The official video is Lai's re-recording. Apple Music has the original.
+ song('summer','夏日傾情','黎明','1631307450','1631307524','MYfUybdXqYg');
+ song('unspoken','情深說話未曾講','黎明','1443380795','1443380996',null,'06');
+ song('sorry','對不起，我愛你','黎明','1443318090','1443318385',null,'01');
+ song('rain','相逢在雨中','黎明','1443389436','1443393408',null,'05');
+ song('travelEyes','眼睛想旅行','黎明','319988969','319989257',null);
+
+ song('forget','忘情水','劉德華','892388435','892388446',null);
+ song('together','一起走過的日子','劉德華','1443316109','1443316453',null,'06');
+ song('ice','冰雨','劉德華','892687697','892687724',null,'05');
+ song('secret','暗裡著迷','劉德華','892554643','892554659',null,'01');
+ song('tenThousand','愛你一萬年','劉德華','892862347','892862372',null);
+ song('seventeen','十七歲','劉德華','892787091','892787154',null,'06');
+
+ song('kiss','吻別','張學友','1443431909','1443431915',null,'05');
+ song('everyday','每天愛你多一些','張學友','1444116419','1444116580',null);
+ song('far','遙遠的她','張學友','1443314619','1443314728',null,'01');
+ song('foreverWalk','祇想一生跟你走','張學友','1443311335','1443311445',null,'06');
+ song('concert','她來聽我的演唱會','張學友','1442587260','1442587367',null,'05');
+ song('thousand','一千個傷心的理由','張學友','1440912481','1440912487',null,'01');
+ const fourKings=[
+  ['郭富城','Aaron Kwok'],['黎明','Leon Lai'],['劉德華','Andy Lau'],['張學友','Jacky Cheung']
+ ].map(([artist,en])=>({artist,en,songs:Object.values(tracks).filter(s=>s.artist===artist)}));
+
  // A dedicated song wins over the landscape and district, including when
  // the same station was reached by panning or by completing a journey.
  const themes={
   tin:['tin','wind','like'],mong:['mong','heart','moon'],susie:['susie','nextyear','moon'],
   queens:['queens','talk','like'],harbour:['years','moon','sky','hongkong'],
-  travel:['years','bike','sky'],summit:['fuji','nextyear','wind'],coast:['sky','wind','years'],
-  night:['moon','heart','nextyear'],streets:['like','talk','bike'],park:['wind','bike','like']
+  travel:['years','bike','sky','travelEyes'],summit:['fuji','nextyear','wind','far'],coast:['sky','wind','years','summer'],
+  night:['moon','heart','nextyear','tonight'],streets:['like','talk','bike','wild'],park:['wind','bike','like','sakura']
  };
  // District codes correspond to the same 18 entries as the map navigator.
  // Each area starts on a different embeddable selection.
  const district={
-  A:['city','central','wheel','dream','monsoon'],B:['prayer','queens','heart','small'],
-  C:['tin','red','like','monsoon'],D:['only','date','roam','breeze'],
-  E:['mong','susie','street','moon'],F:['forever','work','city','photo'],
-  G:['years','pride','chase','sky'],H:['lion','glory','tango','dream'],
-  J:['youth','street','work','nextyear'],K:['soft','small','fuji','heart'],
-  L:['nextyear','sunset','breeze','eyes'],M:['eyes','tinshui','small','wind'],
-  N:['farewell','years','chase','soft'],P:['alice','bike','sunset','photo'],
-  Q:['wind','saikung','sky','roam'],R:['bike','pride','glory','talk'],
-  S:['pride','tango','glory','city'],T:['island','sky','years','roam']
+  A:['city','central','wheel','dream','monsoon','secret'],B:['prayer','queens','heart','small','endless'],
+  C:['tin','red','like','monsoon','rain'],D:['only','date','roam','breeze','everyday'],
+  E:['mong','susie','street','moon','concert'],F:['forever','work','city','photo','together'],
+  G:['years','pride','chase','sky','sing'],H:['lion','glory','tango','dream','tenThousand'],
+  J:['youth','street','work','nextyear','unspoken'],K:['soft','small','fuji','heart','ice'],
+  L:['nextyear','sunset','breeze','eyes','quiet'],M:['eyes','tinshui','small','wind','thousand'],
+  N:['farewell','years','chase','soft','kiss'],P:['alice','bike','sunset','photo','foreverWalk'],
+  Q:['wind','saikung','sky','roam','calling'],R:['bike','pride','glory','talk','seventeen'],
+  S:['pride','tango','glory','city','sorry'],T:['island','sky','years','roam','forget']
  };
  Object.assign(themes,{
   tinsui:['tinshui','eyes','small','soft'],saikung:['saikung','wind','sky','roam'],
@@ -130,9 +164,9 @@ const soundtrack=(()=>{
   }
   return found;
  }
- // Keep the opening title and its playback source together. An optional
- // owner-supplied, web-cleared recording takes priority over the embed.
- const openingTrack=tracks.years;
+ // A web-cleared local recording belongs only to the default opener.
+ const openingTracks=[tracks.years,tracks.hongkong];
+ const openingTrack=openingTracks[0];
  const openingAudio='';
- return {tracks,destinations,themeOf,playlist,nearest,openingTrack,openingAudio};
+ return {tracks,fourKings,destinations,themeOf,playlist,nearest,openingTracks,openingTrack,openingAudio};
 })();

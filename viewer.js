@@ -42,10 +42,38 @@ function resource(url,live,hold=false){
  return img.complete&&img.naturalWidth?img:null;
 }
 const detail=createDetailRenderer(schedule);
+// Paint a small margin around the visible map. Within it, only the position
+// changes, so the compositor can pan the existing pixels between redraws.
+let trailFrame=null;
+function panTrail(){
+ const s=unit*zoom*dpr,pad=Math.round(64*dpr);
+ const x=w*dpr/2-cx*s,y=h*dpr/2-cy*s;
+ const reuse=trailFrame&&trailFrame.s===s&&trailFrame.pad===pad&&
+  Math.abs(x-trailFrame.x)<pad-1&&Math.abs(y-trailFrame.y)<pad-1;
+ if(!reuse){
+  trailFrame={x:Math.round(x),y:Math.round(y),s,pad};
+  fitCanvas(pad);
+ }
+ canvas.style.transform=`translate3d(${(x-trailFrame.x-pad)/dpr}px,${(y-trailFrame.y-pad)/dpr}px,0)`;
+ return reuse;
+}
+function positionAtlas(){
+ if(window.exploreMap?.followingTrail()){
+  if(panTrail())return;
+ }else if(trailFrame){
+  sizeCanvas();
+ }else return schedule();
+ // Redraw the buffer on the same frame as the route when crossing its edge.
+ if(frameRequest)cancelAnimationFrame(frameRequest);
+ paint();
+}
 function paint(){
  frameRequest=0;
  const scale=unit*zoom,live=new Set(),tasks=[],s=scale*dpr;
- const ox=(w*.5-cx*scale)*dpr,oy=(h*.5-cy*scale)*dpr;
+ // Use the same integer origin for late-loading tiles to avoid changing
+ // tile widths by a pixel as the trail moves.
+ const ox=trailFrame?trailFrame.x+trailFrame.pad:(w*.5-cx*scale)*dpr;
+ const oy=trailFrame?trailFrame.y+trailFrame.pad:(h*.5-cy*scale)*dpr;
  const px=u=>Math.round(ox+u*s),py=v=>Math.round(oy+v*s);
  ctx.fillStyle='#e8ecdf';ctx.fillRect(0,0,canvas.width,canvas.height);
  if(window.exploreMap?.padding()[1]&&py(H)<canvas.height){
@@ -151,6 +179,15 @@ function mark(){
  if(place!=='arrival')for(const row of list)if(row&&row[0]!==selected)pin(row);
  for(const [id,button] of pins)if(!active.has(id)){button.remove();pins.delete(id)}
 }
+// A detail page can focus a pin without losing the street view it came from.
+function rememberMapView(){
+ const x=cx,y=cy,scale=unit*zoom,location=place,pin=selected;
+ return ()=>{
+   cx=x;cy=y;place=location;selected=pin;
+   zoom=clamp(scale/unit,window.exploreMap?.padding()[3]||1,maxZoom);
+   draw();
+ };
+}
 function draw(){
  const scale=unit*zoom;
  // Near the outer edge, allow just the newly revealed margins to overshoot
@@ -171,7 +208,7 @@ function draw(){
  el('ruler').style.width=metres*scale*1.049+'px';el('units').textContent=metres>=1000?metres/1000+' km':metres+' m';
  const highlighted=(scope==='port'||(scope==='isles'&&isleLinks.has(place)))?place:entries.get(selected)?.[6]||place;
  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.place===highlighted));
- mark();schedule();window.exploreMap?.move();
+ mark();positionAtlas();window.exploreMap?.move();
 }
 let scope='nt';
 const scopes=[...document.querySelectorAll('[data-scope]')];
@@ -250,8 +287,14 @@ function go(id,refit=false){
 }
 function sizeCanvas(){
  w=view.clientWidth;h=view.clientHeight;
- if(canvas.width===Math.round(w*dpr)&&canvas.height===Math.round(h*dpr))return;
- canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ trailFrame=null;canvas.style.transform='';fitCanvas(0);
+}
+function fitCanvas(pad){
+ const width=Math.round(w*dpr)+2*pad,height=Math.round(h*dpr)+2*pad;
+ canvas.style.width=pad?width/dpr+'px':'';
+ canvas.style.height=pad?height/dpr+'px':'';
+ if(canvas.width===width&&canvas.height===height)return;
+ canvas.width=width;canvas.height=height;
 }
 function resize(){
  const prev=unit*zoom;
@@ -315,10 +358,10 @@ function search(){
  const total=rows.length+sights.length;
  el('matches').textContent=language.count(total,!!q);
  if(!total){const p=document.createElement('p');p.textContent=language.english?'No matching places. Try a nearby neighbourhood or landmark.':'找不到這個地點，試試附近的街區或地標。';results.append(p)}
- for(const {id,zh,en} of sights){
+ for(const {id,zh,en,school} of sights){
    const button=document.createElement('button'),label=document.createElement('span'),type=document.createElement('em');
    label.textContent=language.english?en:zh;
-   type.textContent=language.english?'Sights':'景點';
+   type.textContent=school?(language.english?school.en:school.short):(language.english?'Sights':'景點');
    button.append(label,type);button.dataset.sightResult=id;
    button.onclick=()=>{find.close();window.exploreMap.openSight(id)};
    results.append(button);
@@ -367,8 +410,8 @@ function track(){
 }
 function coords(e){const r=view.getBoundingClientRect();return [e.clientX-r.left-w/2,e.clientY-r.top-h/2];}
 view.onpointerdown=e=>{
-  if(e.target.closest('#lookup,#open-nav,.zoom,.credit,[data-eat],[data-sight-pin]')||e.button!==0)return;
-  const pin=e.target.closest('[data-pin]');
+  if(e.target.closest('#lookup,#open-nav,.zoom,.credit,[data-eat],[data-sight-pin],.cu-controls,.cu-card')||e.button!==0)return;
+  const pin=e.target.closest('[data-pin],[data-cu]');
   tap=!pointers.size&&pin?{id:pin.dataset.pin,pointer:e.pointerId,x:e.clientX,y:e.clientY}:null;
   view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{clientX:e.clientX,clientY:e.clientY});
   view.classList.add('moving');
@@ -381,7 +424,7 @@ view.onpointermove=e=>{
   zoomAt(d>0?zoom*dist/d:zoom,[x,y],a-x,b-y);
 };
 view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
-  if(tap?.pointer===e.pointerId){if(e.type==='pointerup')go(tap.id);tap=null}
+  if(tap?.pointer===e.pointerId){if(e.type==='pointerup'&&tap.id)go(tap.id);tap=null}
   pointers.delete(e.pointerId);if(!pointers.size)view.classList.remove('moving');
 };
 view.addEventListener('wheel',e=>{

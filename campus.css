@@ -1,0 +1,72 @@
+/* Campus walks · plum districts, gold landmarks and teal teaching buildings. */
+.cu-enter{width:100%;border-radius:16px;background:#513663;color:#fff;padding:13px 16px;gap:12px;text-align:left}
+.cu-enter:hover{background:#624477}
+.cu-enter>svg:first-child{color:#ffe28a}
+.cu-enter span{flex:1;white-space:normal;font-size:15px}
+.cu-enter small{display:block;color:#f0e8f5;margin-top:3px;font-weight:500;font-size:12px}
+#cuCampus,.cu-map,.cu-labels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#cuCampus{--plum:#503363;--paper:#fffcf4;--gold:#ffdb62}
+.cu-shapes path{pointer-events:fill;cursor:pointer;fill:transparent;stroke:none;fill-rule:evenodd;outline:none}
+#viewport.moving .cu-shapes path{cursor:grabbing}
+.cu-halo path{fill-rule:evenodd;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cu-halo path:first-child{fill:none;stroke:#392346;stroke-width:5.5;stroke-opacity:.87}
+.cu-halo path:last-child{stroke:var(--gold);stroke-width:2.8;fill:#ffe589;fill-opacity:.26}
+.cu-halo.district path:first-child{stroke-width:5}
+.cu-halo.district path:last-child{fill:#8254a4;fill-opacity:.16;stroke:#fff8d5;stroke-width:2.5}
+.cu-label{pointer-events:auto;position:absolute;transform:translate(-50%,calc(-100% - 7px));border-radius:20px;padding:0 11px;gap:5px;height:29px;
+ background:#f7fffbf5;color:#0a4948;font-size:13px;font-weight:700;border:1.5px solid white;
+ box-shadow:0 1px 3px #0a293f40,0 4px 12px #09243935;touch-action:none}
+.cu-label:after{content:'';position:absolute;top:calc(100% + 4px);height:6px;width:6px;border-radius:50%;background:var(--teal);border:1.5px solid white;box-shadow:0 1px 3px #13263799}
+.cu-label.below{transform:translate(-50%,8px)}
+.cu-label.below:after{top:-13px}
+.cu-label:is(.college,.area){background:#4c305ef5;color:white}
+.cu-label:is(.college,.area) svg{color:#ffe48b}
+.cu-label:is(.college,.area):after{background:var(--plum)}
+.cu-label.sight{background:var(--gold);color:#402b26}
+.cu-label.sight:after{background:#f8b220}
+.cu-label.lit,.cu-label:focus-visible,.cu-label:hover{background:var(--paper);color:var(--plum);box-shadow:0 0 0 2.5px var(--plum),0 4px 14px #19112d44}
+.cu-label:is(.college,.area):is(.lit,:hover,:focus-visible) svg{color:inherit}
+.compact .cu-label{font-size:11px;height:24px;padding:0 8px;gap:3px}
+.compact .cu-label svg{width:13px}
+.cu-controls,.cu-card{position:absolute;z-index:1;background:#fbfffcf2;border:1px solid white;
+ box-shadow:0 2px 5px #12375224,0 10px 28px #09213930;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.cu-controls{display:flex;align-items:center;border-radius:30px;top:var(--pad);transform:translateX(-50%);left:50%;white-space:nowrap;padding:4px}
+.cu-controls button{border-radius:30px;color:var(--plum);height:34px;pointer-events:auto;padding:0 11px;font-weight:750}
+.cu-controls [data-cu-find]{width:34px;padding:0;background:#5033630d}
+.cu-controls button:hover,.cu-card button:hover{background:#eee5f1}
+.cu-controls span{font-size:12px;font-weight:550;border-left:1px solid #ccbfd2;color:#49565b;padding:1px 12px}
+.cu-card{border-radius:19px;width:min(294px,calc(100% - 24px));padding:15px 17px 16px;line-height:1.55;cursor:default;color:var(--ink);overflow-wrap:anywhere}
+.cu-card.pinned{pointer-events:auto;touch-action:manipulation}
+.cu-card .cu-type{display:flex;gap:6px;align-items:center;font-size:12px;color:#714a80;font-weight:700}
+.cu-type span{opacity:.66}
+.cu-card [data-cu-close]{margin:-6px -7px -6px auto;width:30px;height:30px;border-radius:50%;background:#5033630d}
+.cu-card h3{font-size:20px;margin:7px 0 0;line-height:1.33;letter-spacing:.01em;text-wrap:balance}
+.cu-card h3 b{font:700 12px var(--code);display:inline-block;vertical-align:middle;margin:0 0 2px 7px;border-radius:5px;background:#ffebaf;color:#65460b;padding:3px 6px}
+.cu-card small{display:block;font-weight:550;font-size:12px;color:var(--soft);margin-top:3px}
+.cu-card p{font-size:14px;line-height:1.62;margin:10px 0 0;border-top:1px solid #15424b22;padding-top:10px}
+.cu-photo{position:relative;display:block;border-radius:11px;overflow:hidden;margin:10px 0 0}
+.cu-photo img{display:block;width:100%;height:clamp(85px,15vh,134px);object-fit:cover}
+.cu-photo figcaption{position:absolute;bottom:4px;right:4px;max-width:calc(100% - 8px);font-size:10px;background:#102e37c9;color:#fff;padding:1px 6px;border-radius:6px}
+.cu-photo a{color:inherit}
+.cu-card .cu-photo+p{border:none;padding-top:0}
+.cu-card [data-cu-zoom]{margin-top:12px;padding:7px 11px;border-radius:12px;background:#eee8f4;color:var(--plum);font-size:13px}
+.cu-card [data-cu-zoom]:hover{background:#dfd4e7}
+@media(max-width:660px){
+ .cu-card{padding:13px 15px;width:min(345px,calc(100% - 20px))}
+ .cu-card h3{font-size:18px}
+ .cu-card p{font-size:13px;line-height:1.48;margin-top:7px;padding-top:7px}
+ .cu-card [data-cu-close]{width:34px;height:34px}
+ .cu-controls span,.compact .cu-label.college svg{display:none}
+}
+@media(max-width:660px),(max-height:440px){
+ #app:has(.cu-card.low.pinned:not([hidden])) :is(.scale,.zoom){visibility:hidden}
+}
+@media(max-height:740px) and (max-width:660px), (max-height:510px){
+ .cu-photo{display:none}
+}
+@media(max-height:440px){
+ .cu-card{padding:10px 12px;max-height:max(130px,calc(100% - 158px));width:min(44%,260px);overflow:auto;touch-action:pan-y}
+ .cu-card p,.cu-card [data-cu-zoom]{font-size:12px;margin-top:6px;padding-top:5px;line-height:1.4}
+ .cu-card h3{font-size:15px}
+ .cu-card small{display:none}
+}

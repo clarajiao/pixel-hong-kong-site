@@ -75,6 +75,34 @@ const params=new URLSearchParams(location.search);
 const layerVariant=['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&/^[ABC]$/.test(params.get('variant')||'');
 const comparing=layerVariant||(window.parent!==window&&params.has('compare'));
 let layerPreview;
+const guideKey='phk.guide.1';
+function savedGuide(){
+ if(comparing)return '';
+ try{
+   const stored=localStorage.getItem(guideKey);
+   if(stored!==null)return stored==='food'||stored==='sights'?stored:'';
+   // Older maps stored two independent flags with no selection order.
+   const meals=JSON.parse(localStorage.getItem('phk.food.1')||'{}')?.enabled===true;
+   const places=localStorage.getItem('phk.sights.1')==='on';
+   const guide=meals===places?'':meals?'food':'sights';
+   if(meals||places)try{localStorage.setItem(guideKey,guide)}catch{}
+   return guide;
+ }catch{return ''}
+}
+let selectedGuide=savedGuide();
+function selectGuide(next){
+ // A guide link is an entry point. Once dismissed it must not win on reload.
+ if(!comparing&&(params.has('food')||params.has('sights'))){
+   const url=new URL(location.href);
+   for(const id of ['food','sights'])if(id!==next)url.searchParams.delete(id);
+   if(url.href!==location.href)try{history.replaceState(history.state,'',url)}catch{}
+ }
+ if(next===selectedGuide)return;
+ if(selectedGuide==='sights')sights.reset();
+ selectedGuide=next;
+ if(!comparing)try{localStorage.setItem(guideKey,next)}catch{}
+ renderBar();mark();
+}
 const bar=['sign','cards'].includes(params.get('bar'))?params.get('bar'):'tools';
 app.dataset.bar=bar;
 const presets=[['morning','晨曦','Dawn','06:30'],['day','晴日','Day','12:00'],['gold','黃昏','Sunset','18:00'],['night','入夜','Night','21:00']];
@@ -151,59 +179,75 @@ function renderTools(){
 }
 let barState='';
 const barIdleMs=4000;
+const compactBar=matchMedia('(max-width: 950px)');
 let barTimer;
 function deferFold(){
  clearTimeout(barTimer);
- if(!mapBar.classList.contains('folded')){
+ if(compactBar.matches&&!tool&&!mapBar.classList.contains('folded')){
    barTimer=setTimeout(()=>{
      // Keep the tools in reach while tabbing through them or holding a press.
-     if(!mapBar.querySelector('button:focus-visible,button:active'))setBarOpen(false);
+     if(!tool&&!mapBar.querySelector('button:focus-visible,button:active'))setBarOpen(false);
    },barIdleMs);
  }
 }
 function setBarOpen(expanded){
  if(bar!=='tools')return;
  clearTimeout(barTimer);
- mapBar.classList.toggle('folded',!expanded);
  const toggle=el('barToggle');
+ mapBar.classList.toggle('folded',!!toggle&&!expanded);
+ if(!toggle)return;
  toggle.setAttribute('aria-expanded',String(expanded));
  toggle.ariaLabel=expanded?t('收起工具列','Collapse tools'):t('展開工具列','Expand tools');
  if(expanded)deferFold();
 }
 function foldBar(){
- if(bar==='tools'&&!mapBar.classList.contains('folded'))setBarOpen(false);
+ if(bar!=='tools'||!compactBar.matches||mapBar.classList.contains('folded'))return false;
+ setBarOpen(false);
+ return true;
 }
 if(bar==='tools'){
+ compactBar.addEventListener('change',renderBar);
  for(const type of ['pointermove','pointerup','pointercancel','focusout']){
    mapBar.addEventListener(type,deferFold);
  }
 }
 function renderBar(){
- const on=food.enabled(),count=food.count()+' '+t('間','spots');
- const sightsOn=sights.enabled();
- const state=[on,sightsOn,count,language.english].join('/');
+ const on=selectedGuide==='food',count=food.count()+' '+t('間','spots');
+ const list=t('美食清單','Food list');
+ const state=[bar==='tools'?'':on,count,language.english,compactBar.matches].join('/');
+ if(bar==='tools'){
+   // Keep the buttons in place when toggling a guide, including keyboard focus.
+   if(barState!==state){
+     barState=state;
+     mapBar.ariaLabel=t('地圖工具','Map tools');
+     const labels={food:`${list} · ${count}`,sights:`${t('景點地圖','Sights')} · ${sightGuide.length}`};
+     const toggle=compactBar.matches?`<button id="barToggle"><span>${i('layers',18)}${t('工具','Tools')}</span>${i('up',18)}</button>`:'';
+     mapBar.innerHTML=actions.map(([id,icon,zh,en])=>{
+       const label=id==='browse'?' aria-controls="places-nav"':labels[id]?` aria-label="${labels[id]}" aria-pressed="false"`:
+         ['routes','hike','book'].includes(id)?' aria-controls="tray" aria-expanded="false"':'';
+       return `<button class="barItem" data-do="${id}"${label}>${i(icon)}<span>${t(zh,en)}</span></button>`;
+     }).join('')+toggle;
+     setBarOpen(!mapBar.classList.contains('folded'));
+   }
+   const active=tool==='routes'?(transport==='hike'?'hike':'routes'):tool==='book'?'book':selectedGuide;
+   for(const button of mapBar.querySelectorAll('.barItem:is([aria-pressed],[aria-expanded])')){
+     const attr=button.hasAttribute('aria-pressed')?'aria-pressed':'aria-expanded';
+     button.setAttribute(attr,button.dataset.do===active);
+   }
+   return;
+ }
  if(barState===state)return;
  barState=state;
- const list=t('美食清單','Food list'),hide=t('隱藏美食標記','Hide food pins');
- const close=on?tagged('hideFood','close',hide,'hidePins'):'';
- mapBar.ariaLabel=bar==='tools'?t('地圖工具','Map tools'):t('地圖圖層','Map layers');
+ mapBar.ariaLabel=t('地圖圖層','Map layers');
  mapBar.classList.toggle('withPins',on);
- mapBar.classList.toggle('withSights',sightsOn);
  if(bar==='cards'){
    const card=(id,label,selected)=>`<button data-do="${id}" aria-pressed="${selected}">
     <span>${label}</span>${selected?i('check'):''}</button>`;
    mapBar.innerHTML=card('hideFood',t('地圖','Map'),!on)+card('showFood',t('美食','Food'),on)+
      (on?`<button data-do="food" aria-label="${list} · ${count}"><span>${list}<small>${count}</small></span>${i('next')}</button>`:'');
  }else if(bar==='sign'){
-   mapBar.innerHTML=`<button data-do="food"><img src="brand/bun-tea.svg" alt="">
-     <strong>${on?list:t('美食地圖','Food map')}</strong><span>${count}${i('next')}</span></button>${close}`;
- }else{
-   mapBar.innerHTML=actions.map(([id,icon,zh,en])=>id==='food'?
-    `<div class="barMeal"><button data-do="food" aria-label="${list} · ${count}"><img src="brand/bun-tea.svg" alt=""><span>${t(zh,en)}</span></button>${close}</div>`:
-    id==='sights'?`<div class="barSight"><button data-do="sights" aria-label="${t('景點地圖','Sights')} · ${sightGuide.length}"><img src="brand/sights.svg" alt=""><span>${t(zh,en)}</span></button>${sightsOn?tagged('hideSights','close',t('關閉景點圖層','Hide sights'),'hidePins'):''}</div>`:
-    `<button class="barItem" data-do="${id}">${i(icon)}${t(zh,en)}</button>`).join('')+
-    `<button id="barToggle"><span>${i('layers',18)}${t('工具','Tools')}</span>${i('up',18)}</button>`;
-   setBarOpen(!mapBar.classList.contains('folded'));
+   mapBar.innerHTML=`<button data-do="food" aria-pressed="${on}"><img src="brand/bun-tea.svg" alt="">
+     <strong>${t('美食地圖','Food map')}</strong><span>${count}${i('next')}</span></button>`;
  }
 }
 layerToggle.onclick=()=>setTools(toolList.hidden);
@@ -244,12 +288,12 @@ function tabs(items,active){
  return `<div class="switches">${items.map(([id,ic,zh,en])=>`<button data-do="${id}" aria-pressed="${id===active}">${ic?i(ic):''}${t(zh,en)}</button>`).join('')}</div>`
 }
 function closeTool(){
+ const wasPadded=window.exploreMap.padding().some(Boolean);
  if(tool==='food')food.leave();
  if(tool==='sights')sights.leave();
  if(tool==='routes')outdoors.reset();
  const returnNav=tool==='camera'&&cameraNav;
- const wasPadded=tool==='food'||tool==='sights'||routePadding.some(Boolean);routePadding=[0,0];
- if(wasPadded&&zoom<1)zoom=1;
+ routePadding=[0,0];
  tool='';route=null;lineOverlay=false;modeDrag=false;
  if(returnNav)showNavigation();
  vehicle.hidden=true;
@@ -257,7 +301,10 @@ function closeTool(){
  tray.hidden=true;tray.replaceChildren();app.classList.remove('editing','has-tray');
  el('finder').hidden=el('snap').hidden=true;
  app.classList.toggle('drawer',!narrow());
- if(wasPadded)draw();else mark();shell();move();
+ // Closing the panel changes the overlay only. Don't clamp the camera again.
+ if(wasPadded)el('out').disabled=zoom<=1.001;
+ mark();shell();move();
+ if(bar==='tools')deferFold();
 }
 function panel(title,html){
  tray.dataset.tool=tool;
@@ -268,12 +315,16 @@ function open(k){
  if(ride)stopRide(false);
  if(k==='browse'){togBrowse();return}
  if(tool===k){closeTool();return}
- closeTool();tool=k;
+ closeTool();
+ if(k==='food'||k==='sights')selectGuide(k);
+ tool=k;
  if(k==='photo'){beginPhoto();return}
  app.classList.remove('drawer');
  app.classList.add('has-tray');
  tray.scrollTop=0;
- shell();renderPanel();mark();move();
+ shell();
+ if(k==='routes')return; // openTransit renders the chosen mode once its data is set.
+ renderPanel();mark();move();
 }
 function renderPanel(){
  if(tool==='routes')transitPanel();
@@ -390,7 +441,7 @@ function frameRoute(rows){
   return;
  }
  const side=ride?0:horizontal?Math.min(w*.47+20,396):narrow()?0:Math.min(424,w*.4);
- const bottom=ride||horizontal?0:narrow()?(outside?h*.42+33:Math.min(385,h*.46)):0;
+ const bottom=ride?0:mapBarInset()+(side?0:(outside?h*.42:Math.min(385,h*.46))+12);
  if(outside&&!ride){
   const top=mapOnly?24:narrow()?76:108;
   const overview=route?.items?.length>8;
@@ -415,18 +466,30 @@ function midSailing(pts){
  }
  return pts[0];
 }
-function loadBuses(){
+let keepBusView=false;
+function loadBuses(keep){
+ keepBusView=keep;
  if(busLoading)return;
  busLoading=true;busError=false;
  const script=document.createElement('script');
  script.src='buses.js';
- script.onload=()=>{busLoading=false;if(tool==='routes'&&transport==='bus')setMode('bus')};
+ script.onload=()=>{busLoading=false;if(tool==='routes'&&transport==='bus')setMode('bus',keepBusView)};
  script.onerror=()=>{busLoading=false;busError=true;script.remove();if(tool==='routes')renderPanel()};
  document.head.appendChild(script);
 }
 const transitKey=()=>transport==='bus'?service:tramId;
 function transitData(){return transport==='bus'?(typeof busData==='undefined'?null:busData):rail.tram}
+function nearestService(table){
+ let nearest,distance=Infinity;
+ for(const [id,stop] of Object.entries(table.stops)){
+  const [x,y]=XY(stop),d=(x+X0-cx)**2+(y+Y0-cy)**2;
+  if(d<distance){distance=d;nearest=id}
+ }
+ const callsAt=key=>table.routes[key][6].some(id=>String(id)===nearest);
+ return callsAt(transitKey())?transitKey():Object.keys(table.routes).find(callsAt)||transitKey();
+}
 function setMode(k,keep=false){
+ if(k!==transport)routePadding=[0,0];
  transport=k;lineOverlay=k==='mtr';route=null;pointPick='from';tray.scrollTop=0;
  if(k==='ferry'||k==='hike'){
   route=outdoors.route(k);
@@ -435,14 +498,19 @@ function setMode(k,keep=false){
   if(!keep)frameRoute(Object.values(rail.stops).map(XY));
  }else{
   const table=transitData();
-  if(!table)loadBuses();
+  if(!table)loadBuses(keep);
   else {
+   if(keep){
+    if(k==='bus')service=nearestService(table);
+    else tramId=nearestService(table);
+   }
    const ids=table.routes[transitKey()][6];
    route={key:k,pts:ids.map(id=>XY(table.stops[id])),color:k==='tram'?'#087657':'#d44b32',labels:ids.map(id=>table.stops[id])};
   }
  }
+ renderPanel();
  if(route&&!keep)frameRoute(route.pts);
- renderPanel();renderTools();mark();move()
+ renderTools();mark();move()
 }
 const railLabel=key=>name(rail.stops[key]);
 const stations=()=>Object.keys(rail.stops).sort((a,b)=>railLabel(a).localeCompare(railLabel(b),t('zh-HK','en')));
@@ -562,12 +630,12 @@ function plotStations(rows,forced=[]){
   pen.beginPath();pen.roundRect(left,top,width,20,6);pen.fill();pen.fillStyle='white';pen.fillText(word,left+6,top+14,width-12);
  }
 }
-// Filtering the list also fits the matching lines to the uncovered map.
+// Opening and filtering a layer only change what is drawn at this scale.
 function previewRoutes(k,items){
  if(!items.length){route=null;mapRoutes();return}
  const pts=items.flatMap(item=>item.paths.flat());
  route={key:k,items,pts};
- frameRoute(pts);
+ mapRoutes();
 }
 function pickLine(x,y,items){
  const scale=unit*zoom;
@@ -591,8 +659,8 @@ function mapRoutes(){
   return;
  }
  netActive=true;net.hidden=false;
- if(net.width!==canvas.width||net.height!==canvas.height){
-   net.width=canvas.width;net.height=canvas.height;
+ if(net.width!==Math.round(w*dpr)||net.height!==Math.round(h*dpr)){
+   net.width=Math.round(w*dpr);net.height=Math.round(h*dpr);
  }
  pen.setTransform(dpr,0,0,dpr,0,0);pen.clearRect(0,0,w,h);
  if(route?.items){
@@ -602,7 +670,7 @@ function mapRoutes(){
     const item=items[n];
     for(const path of item.paths)line(path,item.color,[],stroke);
    }
-   if(items.length<=8){
+   if(items.length<=8||unit*zoom>=.12){
     const labels=new Map();
     for(const item of items)for(const row of item.labels)labels.set(XY(row).join(','),row);
     plotStations([...labels]);
@@ -757,9 +825,20 @@ function hop(){
  const total=lengths.at(-1);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const hike=r.key==='hike',guided=hike||r.key==='ferry';
- const duration=hike?clamp(total*6.5,38000,75000):r.key==='ferry'?clamp(total*2.6,32000,70000):clamp(total*2.25,12000,58000);
+ const duration=hike?clamp(total*7.5,44000,86000):r.key==='ferry'?clamp(total*2.6,32000,70000):clamp(total*2.25,12000,58000);
+ function pointAt(f){
+   const s=f*total;
+   let j=1,hi=lengths.length-1;
+   while(j<hi){
+     const mid=(j+hi)>>1;
+     if(s>lengths[mid])j=mid+1;else hi=mid;
+   }
+   const ratio=(s-lengths[j-1])/Math.max(.001,lengths[j]-lengths[j-1]);
+   return {j,p:pts[j-1].map((v,n)=>v+(pts[j][n]-v)*ratio)};
+ }
+ const camera=hike&&!reduced?makeTrailCamera(f=>pointAt(f).p,duration):null;
  r.shipBox=null;
- ride={r,frame:0,duration,start:performance.now(),pause:0};
+ ride={r,frame:0,duration,start:performance.now(),pause:0,camera};
  tray.hidden=true;app.classList.remove('has-tray');app.classList.add('sailing');setMapOnly(true);
  vehicle.hidden=false;
  const icon=r.key==='hike'?'hiker':r.key==='bus'?'bus':r.key==='ferry'?'boat':'tram';
@@ -770,15 +849,15 @@ function hop(){
  routePadding=[0,0];
  if(reduced)frameRoute(pts);
  function position(f){
-   const s=(hike?f:f*f*(3-2*f))*total;
-   let j=1;while(j<lengths.length-1&&s>lengths[j])j++;
-   const p=pts[j-1].map((v,n)=>v+(pts[j][n]-v)*(s-lengths[j-1])/Math.max(.001,lengths[j]-lengths[j-1]));
+   const {p,j}=pointAt(hike?f:f*f*(3-2*f));
    if(!reduced){
-    const scale=hike?clamp(Math.min(w,h)*6/total,.25,1.65):
+    const focus=camera?camera(f):p;
+    // Keep the scenery below 125 CSS pixels/s even on large screens.
+    const scale=hike?Math.min(clamp(Math.min(w,h)*6/total,.25,1.65),.125*duration/total):
      r.key==='ferry'&&total<1600?Math.min(h/578,w/368):clamp(Math.min(w,h)*4/total,.09,.98);
     const side=guided&&(!narrow()||h<=605&&w>h);
     const dx=side?(panel.offsetWidth+20)/2:0,dy=guided&&!side?(panel.offsetHeight+20)/2:0;
-    frame(p[0]+dx/scale,p[1]+dy/scale,scale);
+    frame(focus[0]+dx/scale,focus[1]+dy/scale,scale);
    }
    const [x,y]=screen(p);vehicle.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`;
    return j;
@@ -809,11 +888,18 @@ function hop(){
  }
  function tick(now){
    if(!ride||ride.pause||ride.done)return;
+   // A delayed frame (e.g. returning from a hidden tab) must not skip down the hillside.
+   if(hike){
+     now=Math.max(now,ride.lastTick);
+     ride.start+=Math.max(0,now-ride.lastTick-64);
+     ride.lastTick=now;
+   }
    renderTrip(clamp((now-ride.start)/duration,0,1));
    if(ride&&!ride.done)ride.frame=requestAnimationFrame(tick);
  }
  if(hike)ride.seek=f=>{
    const now=performance.now();
+   ride.lastTick=now;
    if(ride.done&&f<1){
     ride.done=false;ride.pause=now;
     const pause=panel.querySelector('[data-do=pause]');
@@ -824,7 +910,7 @@ function hop(){
    ride.start=(ride.pause||now)-duration*f;
    renderTrip(f);
  };
- ride.tick=tick;ride.frame=requestAnimationFrame(tick);
+ ride.lastTick=ride.start;ride.tick=tick;ride.frame=requestAnimationFrame(tick);
 }
 function stopRide(arrived){
  if(!ride)return;
@@ -837,6 +923,8 @@ function stopRide(arrived){
  }
  cancelAnimationFrame(ride.frame);ride=null;
  el('ridePanel').hidden=vehicle.hidden=true;app.classList.remove('sailing');closeTool();
+ // Leaving mid-trail keeps the current view. Drop its oversized buffer now.
+ if(!arrived&&r.key==='hike')positionAtlas();
  if(arrived){
    showNavigation();
    const printNo={bus:'05',tram:'01'}[r.key];
@@ -857,8 +945,13 @@ function stopRide(arrived){
 function togglePause(b){
  if(ride?.done)return;
  if(!ride)return;
- if(ride.pause){ride.start+=performance.now()-ride.pause;ride.pause=0;ride.frame=requestAnimationFrame(ride.tick);b.textContent=t('暫停','Pause')}
- else{ride.pause=performance.now();cancelAnimationFrame(ride.frame);b.textContent=t('繼續','Resume')}
+ if(ride.pause){
+   ride.lastTick=performance.now();ride.start+=ride.lastTick-ride.pause;ride.pause=0;
+   ride.frame=requestAnimationFrame(ride.tick);b.textContent=t('暫停','Pause');
+ }else{
+   ride.pause=ride.r.key==='hike'?ride.lastTick:performance.now();
+   cancelAnimationFrame(ride.frame);b.textContent=t('繼續','Resume');
+ }
  tripSound();
 }
 // Four prints from the approved contact sheet. Keep original catalogue numbers.
@@ -932,7 +1025,7 @@ function musicPanel(){
  const existing=tray.dataset.tool==='sounds'&&el('track');
  tray.dataset.tool='sounds';
  if(!existing){
-   tray.innerHTML='<div class="tuning"></div><div id="track"></div><div id="soundOptions" hidden></div>';
+   tray.innerHTML='<div class="tuning"></div><div id="track"></div><div class="openingPick"></div><label class="artistPick"></label><div id="soundOptions" hidden></div>';
    tray.hidden=false;
  }
  const options=el('soundOptions');
@@ -962,6 +1055,18 @@ function musicPanel(){
    }
    updateTrack();
  };
+ tray.querySelector('.openingPick').innerHTML=`<strong>${t('開場曲','Opening')}</strong>${openingChoices()}`;
+ const title=t('四大天王','Four Heavenly Kings');
+ const pick=t('按歌手點歌','Pick a song');
+ tray.querySelector('.artistPick').innerHTML=`
+   ${i('note',17)}<strong>${title}</strong><span>${pick}</span>${i('down',15)}
+   <select id="artistSong" aria-label="${title} · ${pick} · Apple Music">
+     <option value="" disabled selected hidden>${pick}</option>
+     ${soundtrack.fourKings.map(({artist,en,songs})=>`<optgroup label="${t(artist,en)}">
+       ${songs.map(s=>`<option value="${s.key}">${escape(s.title)}</option>`).join('')}
+     </optgroup>`).join('')}
+   </select>`;
+ el('artistSong').onchange=e=>setRadio(true,soundtrack.tracks[e.target.value]);
  renderAmbience();
  updateTrack(true);
 }
@@ -1031,8 +1136,8 @@ function songCard(song){
 function applePlayer(song){
  const frame=document.createElement('iframe');
  frame.src='https://embed.music.apple.com/hk/album/'+encodeURIComponent(song.title)+'/'+song.album+'?i='+song.id;
- frame.allow='encrypted-media *; fullscreen *; clipboard-write';
- frame.title='Apple Music';
+ frame.allow='autoplay; encrypted-media *; fullscreen *; clipboard-write';
+ frame.title='Apple Music · '+song.artist+' · '+song.title;
  frame.className='applePlayer';
  frame.referrerPolicy='strict-origin-when-cross-origin';
  return frame;
@@ -1059,24 +1164,38 @@ function releaseMedia(){
  app.classList.remove('onAir');
 }
 function setRadio(on,appleSong){
+ const wasOpening=opening;
  opening=false;radioOn=on;
  if(on){
    if(ambience==='demo')stopAmbience();
    if(tool)closeTool();
    if(narrow())app.classList.remove('drawer');
    const song=appleSong||queue(locationTheme(musicPlace()))[0];
-   if(!appleSong||activeTrack!==song||!radioPanel.querySelector('.applePlayer'))mountSong(song,!!appleSong);
+   if(wasOpening||!appleSong||activeTrack!==song||!radioPanel.querySelector('.applePlayer'))mountSong(song,!!appleSong);
  }else releaseMedia();
  shell();followMusic();
 }
 function syncPlayerBar(){
  const label=radioPanel.querySelector('.onAirPlace');if(!label)return;
- const where=opening?t('開場曲','Opening track'):locationName(playingPlace);
+ const where=opening?t('開場曲','Opening'):locationName(playingPlace);
  if(label.textContent!==where)label.textContent=where;
+ const choices=radioPanel.querySelector('.openingChoices');
+ if(choices)choices.ariaLabel=where;
+ const official=radioPanel.querySelector('.openingMV');
+ if(official){
+   official.querySelector('span').textContent=t('官方 MV','Official MV');
+   official.title=official.ariaLabel=t('在 YouTube 開啟官方 MV（新分頁）','Watch the official video on YouTube (new tab)');
+ }
  const close=radioPanel.querySelector('[data-do=radioOff]');
  close.title=close.ariaLabel=t('關閉音樂','Close player');
  const next=radioPanel.querySelector('[data-do=skip]');
  if(next)next.title=next.ariaLabel=t('下一首','Next song');
+ const source=radioPanel.querySelector('[data-do=openingSource]');
+ if(source){
+   const target=source.dataset.to==='apple'?'Apple Music':t('官方 MV','Official MV');
+   source.querySelector('span').textContent=target;
+   source.title=source.ariaLabel=t('切換至','Switch to ')+target;
+ }
  const button=radioPanel.querySelector('[data-do=hold]');
  button.hidden=!player&&!radioPanel.querySelector('audio');
  const start=awaitingStart&&opening;
@@ -1140,15 +1259,54 @@ function skipSong(automatic=false){
  player.loadVideoById(next.video);
  return true;
 }
+function openingChoices(){
+ return `<div class="openingChoices" role="group" aria-label="${t('開場曲','Opening')}">${soundtrack.openingTracks.map(song=>
+   `<button type="button" data-do="openingSong" data-key="${song.key}" aria-pressed="${opening&&activeTrack===song}"
+     aria-label="${escape(song.title)} · ${escape(song.artist)}">
+     ${escape(song.title)}<small>${escape(song.artist)}</small>
+   </button>`).join('')}</div>`;
+}
+function chooseOpening(key){
+ const song=soundtrack.openingTracks.find(s=>s.key===key);
+ if(!song)return;
+ if(tool)closeTool();
+ if(!opening||activeTrack!==song){
+   const url=new URL(location.href);
+   if(song===soundtrack.openingTrack)url.searchParams.delete('intro');
+   else url.searchParams.set('intro',song.key);
+   try{history.replaceState(history.state,'',url)}catch{}
+   if(ambience==='demo')stopAmbience();
+   radioOn=false;opening=true;
+   mountSong(song,url.searchParams.get('opening')==='apple');
+   shell();
+ }
+ followMusic();
+ radioPanel.querySelector('.openingChoices [aria-pressed=true]')?.focus({preventScroll:true});
+}
+function switchOpeningSource(btn){
+ if(!opening||!activeTrack)return;
+ const url=new URL(location.href);
+ if(btn.dataset.to==='apple')url.searchParams.set('opening','apple');
+ else url.searchParams.delete('opening');
+ try{history.replaceState(history.state,'',url)}catch{}
+ mountSong(activeTrack,btn.dataset.to==='apple');
+ radioPanel.querySelector('[data-do=openingSource]:not([hidden]),[data-do=radioOff]').focus({preventScroll:true});
+}
 function mountSong(song,apple=false){
  releaseMedia();activeTrack=song;playingPlace=musicPlace();
  const token=playToken,valid=()=>token===playToken;
+ const localAudio=opening&&song===soundtrack.openingTrack&&soundtrack.openingAudio;
+ const canSwitch=opening&&!localAudio&&song.video&&!song.watchOnly;
  radioPanel.dataset.song=song.key;
  radioPanel.innerHTML=`<div class="tuning">${i(opening?'note':'pin',18)}
    <span class="onAirPlace"></span>
+   ${opening&&song.watchOnly?`<a class="openingMV" href="https://www.youtube.com/watch?v=${encodeURIComponent(song.video)}"
+     target="_blank" rel="noopener"><span></span><span aria-hidden="true">↗</span></a>`:''}
+   ${canSwitch?`<button type="button" data-do="openingSource" data-to="${apple?'youtube':'apple'}">${i('swap',16)}<span></span></button>`:''}
    ${tagged('hold','pause',t('暫停音樂','Pause'))}
    ${opening?'':tagged('skip','skip',t('下一首','Next song'))}
    ${tagged('radioOff','close',t('關閉音樂','Close player'))}</div>
+   ${opening?openingChoices():''}
    <div class="mediaSlot"></div>`;
  const slot=radioPanel.querySelector('.mediaSlot');
  radioPanel.hidden=false;app.classList.add('onAir');
@@ -1160,14 +1318,15 @@ function mountSong(song,apple=false){
    playToken++;clearTimeout(playerTimer);
    if(player?.destroy)player.destroy();
    player=null;markPaused(false);
+   radioPanel.querySelector('[data-do=openingSource]')?.remove();
    if(activeTrack.watchOnly)slot.innerHTML=songCard(activeTrack);
    else slot.replaceChildren(applePlayer(activeTrack));
    syncPlayerBar();
  }
- if(opening&&soundtrack.openingAudio){
+ if(localAudio){
    const audio=document.createElement('audio');
    audio.loop=true;
-   audio.src=soundtrack.openingAudio;
+   audio.src=localAudio;
    const title=document.createElement('strong');
    title.textContent=song.title+' · '+song.artist;
    slot.append(audio,title);
@@ -1179,7 +1338,10 @@ function mountSong(song,apple=false){
    audio.play().catch(e=>{if(valid()&&e.name!=='NotAllowedError')fallback()});
    return;
  }
- if(apple||song.watchOnly||!song.video||youtubeUnavailable.has(song.video)||location.protocol==='file:'){fallback();return}
+ // The Apple widget owns its play button. Never load a second player behind it.
+ // A watch-only video can still have a playable Apple Music opening.
+ if(apple||(opening&&song.watchOnly)){slot.replaceChildren(applePlayer(song));return}
+ if(song.watchOnly||!song.video||youtubeUnavailable.has(song.video)||location.protocol==='file:'){fallback();return}
  const frame=document.createElement('iframe');
  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
  frame.title='YouTube · '+song.artist+' · '+song.title;
@@ -1227,10 +1389,13 @@ function mountSong(song,apple=false){
 function followMusic(){
  // Only change layout here. Opening a tool, moving the map, or leaving the
  // tab must never send pause/play commands or replace the current source.
- const busy=!!tool||!toolList.hidden||!!ride||!!document.querySelector('dialog[open]')||
+ const busy=!!tool||!toolList.hidden||!!ride||(mapOnly&&app.classList.contains('campus-active'))||!!document.querySelector('dialog[open]')||
    (narrow()&&app.classList.contains('drawer')&&!mapOnly)||h<310||w<240;
  if(!activeTrack){
-   if(opening&&!busy&&!document.hidden)mountSong(soundtrack.openingTrack);
+   if(opening&&!busy&&!document.hidden){
+     const song=soundtrack.openingTracks.find(s=>s.key===params.get('intro'))||soundtrack.openingTrack;
+     mountSong(song,params.get('opening')==='apple');
+   }
    return;
  }
  if(radioPanel.hidden!==busy){
@@ -1536,15 +1701,16 @@ function onButton(btn,keyboard){
  }
  if(a==='hideSights'){
    if(tool==='sights')closeTool();
-   sights.toggle(false);
+   if(selectedGuide==='sights')selectGuide('');
    if(keyboard)mapBar.querySelector('[data-do=sights]')?.focus({preventScroll:true});
    return;
  }
  if(a==='tourH2'){service='8221-1';return openTransit('bus')}
+ if(a==='campus')return campus.visit(btn.dataset.campus);
  if(a==='showFood'||a==='hideFood'){
    if(tool==='food')closeTool();
    const on=a==='showFood';
-   if(on!==food.enabled())food.toggle(on);
+   if(on||selectedGuide==='food')selectGuide(on?'food':'');
    if(on&&!food.draw().length)notify(t('這一帶暫無標記，按「美食清單」查看全部店舖。','No pins in view. Open the food list for all spots.'));
    if(keyboard){
     const target=bar==='cards'?a:'food';
@@ -1556,11 +1722,14 @@ function onButton(btn,keyboard){
    if(tool==='food')return closeTool();
    food.start();tray.querySelector('[data-do=exit]').focus({preventScroll:true});return;
  }
+ if(a==='browse'&&selectedGuide&&mapBar.contains(btn)){
+   browse();selectGuide('');return;
+ }
  if(['browse','book','light','sounds','photo'].includes(a))return open(a);
  if(a==='routes'||a==='hike'){
   const hike=a==='hike';
   if(tool==='routes'&&(transport==='hike')===hike)return closeTool();
-  outdoors.reset();return openTransit(hike?'hike':transport==='hike'?'ferry':transport);
+  outdoors.reset();return openTransit(hike?'hike':transport==='hike'?'ferry':transport,true);
  }
  if(ride?.guide&&tripControl(a,btn))return;
  if(a==='pickRoute')return outdoors.choose(btn.dataset.mode,btn.dataset.route,btn.dataset.back==='true');
@@ -1594,6 +1763,8 @@ function onButton(btn,keyboard){
  if(a==='retake')return el('print').close();
  if(a==='download'||a==='share')return exportPNG(a==='share');
  if(a==='listen')return listen();
+ if(a==='openingSong')return chooseOpening(btn.dataset.key);
+ if(a==='openingSource')return switchOpeningSource(btn);
  if(a==='radio'||a==='radioOff')return setRadio(a==='radio'&&!radioOn);
  if(a==='hold')return hold();
  if(a==='skip')return skipSong();
@@ -1609,7 +1780,7 @@ function onButton(btn,keyboard){
    return;
  }
  if(a==='silent'||(['demo','tram','sea'].includes(a)&&tool==='sounds'))return playAmbience(a);
- if(journeyModes.some(([k])=>k===a)){outdoors.reset();return setMode(a)}
+ if(journeyModes.some(([k])=>k===a)){outdoors.reset();return setMode(a,true)}
 }
 document.addEventListener('click',event=>{
  if(event.target.closest('#barToggle')){
@@ -1618,21 +1789,40 @@ document.addEventListener('click',event=>{
    if(expand&&event.detail===0)mapBar.querySelector('.barItem').focus({preventScroll:true});
    return;
  }
- foldBar();
  const b=event.target.closest('button');
+ if(selectedGuide&&b?.dataset.do===selectedGuide&&mapBar.contains(b)&&b.getAttribute('aria-pressed')==='true'){
+   if(tool===selectedGuide)closeTool();
+   selectGuide('');
+   return;
+ }
+ // Choosing a panel should not move the shortcuts out from under the pointer.
+ if(!tool&&!mapBar.contains(event.target))foldBar();
  if(b)onButton(b,event.detail===0);
 });
+let nearbyTimer;
 function interrupt(){
- foldBar();
+ if(!tool)foldBar();
  if(!toolList.hidden)setTools(false);
  modeDrag=true;
  if(ride)stopRide(false);
+ // Pins track every frame. Reorder an idle list once the visitor stops panning,
+ // without resetting a scrolled list or interrupting a search.
+ clearTimeout(nearbyTimer);
+ const list=tray.querySelector('#mealList,#sightList,#wayList');
+ if(!list)return;
+ const x=cx,y=cy;
+ nearbyTimer=setTimeout(()=>{
+  if(!list.isConnected||list.scrollTop||tray.scrollTop||tray.matches(':focus-within'))return;
+  if(x===cx&&y===cy)return;
+  renderPanel();mark();
+ },250);
 }
 view.addEventListener('pointerdown',()=>{modeDrag=false},true);
 function escapeTool(){
+ if(campus.dismiss())return true;
  if(!toolList.hidden){setTools(false);layerToggle.focus();return true}
- if(bar==='tools'&&!mapBar.classList.contains('folded')&&mapBar.offsetWidth){
-   foldBar();el('barToggle').focus({preventScroll:true});return true;
+ if(!tool&&mapBar.offsetWidth&&foldBar()){
+   el('barToggle').focus({preventScroll:true});return true;
  }
  if(tool==='food'&&food.back())return true;
  if(tool==='sights'&&sights.back())return true;
@@ -1642,26 +1832,27 @@ function escapeTool(){
  if(!mapOnly&&app.classList.contains('drawer')){app.classList.remove('drawer');followMusic();return true}
  return false;
 }
-const emptyPins=[];
 function guideMarks(){
  layerPreview?.refresh();
- const meals=food.draw(),land=sights.draw(meals.length?meals:emptyPins);
- return land.length?meals.concat(land):meals;
+ const meals=food.draw(),land=sights.draw();
+ const campusPins=campus.draw();
+ return selectedGuide==='food'?meals:campusPins.length?campusPins:land;
 }
 window.exploreMap={
  clean:()=>tool==='routes'||tool==='camera'||food.picking()||!!ride,
+ followingTrail:()=>!!ride?.camera,
  pickNearby(id){
    if(!food.picking())return false;
    frame(...points(id),Math.max(.65,Math.min(w,h)/650));
    return true;
  },
  guideMarks,
- searchSights:q=>food.picking()?[]:sights.lookup(q),
- openSight:id=>sights.start(id),
+ searchSights:q=>food.picking()?[]:[...campus.lookup(q),...sights.lookup(q)],
+ openSight:id=>id.startsWith('cu:')?campus.visit(id.slice(3)):sights.start(id),
  refit(){
-   if(tool==='sights'){sights.refit();return true}
+   if(tool==='sights')return sights.refit();
    if(ride?.guide){ride.refit();return true}
-   if(!ride&&route&&(route.key==='ferry'||route.key==='hike')){frameRoute(route.pts);return true}
+   if(!ride&&route&&!route.items&&(route.key==='ferry'||route.key==='hike')){frameRoute(route.pts);return true}
    return false;
  },
  move,escape:escapeTool,interrupt,padding:()=>tool==='food'?food.padding():tool==='sights'?sights.padding():routePadding,
@@ -1679,20 +1870,33 @@ window.exploreMap={
  },
  reveal(){if(tool)closeTool();if(!narrow())app.classList.add('drawer')}
 };
-const outdoors=makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open:openTransit,fit:frameRoute,preview:previewRoutes});
-const food=makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,comparing,
- active:()=>tool==='food',hidden:()=>!!ride||tool==='routes'||tool==='camera',
+const outdoors=makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open:openTransit,fit:frameRoute,preview:previewRoutes,
+ remember(){
+  const padding=routePadding,restore=rememberMapView();
+  return ()=>{routePadding=padding;restore()};
+ }});
+const guideHidden=()=>!!ride||tool==='routes'||tool==='book'||tool==='camera';
+const food=makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,
+ active:()=>tool==='food',hidden:()=>selectedGuide!=='food'||guideHidden(),
  open:()=>open('food'),changed:renderTools});
-const sights=makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,comparing,
- active:()=>tool==='sights',hidden:()=>!!ride||tool==='routes'||tool==='camera'||food.picking()||!!el('mealForm'),
- open:()=>open('sights'),changed:renderTools});
+const sights=makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,
+ active:()=>tool==='sights',hidden:()=>selectedGuide!=='sights'||guideHidden(),
+ open:()=>open('sights')});
+const campus=makeCampus({t,i,escape,screen,frame,
+ enabled:()=>!selectedGuide&&!tool&&!ride&&!layerVariant,
+ enter(){
+   if(ride)stopRide(false);
+   if(tool)closeTool();
+   selectGuide('');app.classList.remove('drawer');
+   setMapOnly(true);view.focus({preventScroll:true});
+ }});
 if(layerVariant){
  icons.menu='<path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/>';
  app.dataset.bar='prototype';
  const sheet=document.createElement('link');
  sheet.rel='stylesheet';sheet.href='layers-prototype.css';document.head.append(sheet);
  import('./layers-prototype.js').then(({mount})=>{
-   layerPreview=mount({food,sights,t,i,frame,screen,params,railNames,hidden:()=>!!ride||!!tool||food.picking()});
+   layerPreview=mount({guide:()=>selectedGuide,selectGuide,t,i,frame,screen,params,railNames,hidden:()=>!!ride||!!tool||food.picking()});
    layerPreview.refresh();
  });
 }
@@ -1700,17 +1904,26 @@ layerToggle.innerHTML=i(layerVariant?'menu':'layers');
 app.classList.toggle('drawer',!narrow());
 shell();mark();move();
 if(!location.hash){
- if(params.has('hike'))outdoors.choose('hike',params.get('hike')||'hk_8');
+ if(params.has('campus'))campus.visit(params.get('campus'));
+ else if(params.has('hike'))outdoors.choose('hike',params.get('hike'));
  else if(params.has('ferry'))outdoors.choose('ferry',params.get('ferry'))||outdoors.choose('ferry','all');
  else if(params.get('sights')==='1')sights.start();
  else if(params.get('sights')==='south')sights.trip();
  else if(sightGuide.some(s=>s[0]===params.get('sights')))sights.start(params.get('sights'));
  else if(params.get('food')==='1')food.start();
  else if(foodGuide.some(s=>s.id===params.get('food')))food.start(params.get('food'));
- if(tool)foldBar();
 }
 const sources=el('info');
 for(const section of sources.querySelectorAll('section[lang]')){
+ const en=section.lang==='en';
+ add(section,`<p class="fine">${en?'Campus walks · Districts and shared buildings have approximate outlines.':'校園漫遊 · 分區及相連樓宇的界線僅供示意。'}<br>
+ <a href="https://www.maps.hku.hk/" target="_blank" rel="noopener">${en?'HKU':'港大'}</a> ·
+ <a href="https://hkust.edu.hk/zh-hant/campus-highlights" target="_blank" rel="noopener">${en?'HKUST':'科大'}</a> ·
+ <a href="https://www.hkbu.edu.hk/zh_hk/quick-links/campus-map.html" target="_blank" rel="noopener">${en?'HKBU':'浸大'}</a> ·
+ <a href="https://www.polyu.edu.hk/cdo/docdrive/Useful%20Information/CampusMap.pdf" target="_blank" rel="noopener">${en?'PolyU':'理大'}</a> ·
+ <a href="https://www.cuhk.edu.hk/chinese/campus/cuhk-campus-map.html" target="_blank" rel="noopener">${en?'CUHK map':'中大校園地圖'}</a> ·
+ <a href="https://www.gs.cuhk.edu.hk/academics/teaching-timetable/building-abbreviation" target="_blank" rel="noopener">${en?'Building codes':'樓宇代號'}</a> ·
+ <a href="https://www.conferencecentre.cuhk.edu.hk/tc/planner-resources/guide-for-foreign-visitors/explore-cuhk/landmarks/" target="_blank" rel="noopener">${en?'Campus landmarks':'校園地標'}</a></p>`);
  add(section,`<p class="fine">${section.lang==='en'?'Schematic routes · December 2026 snapshot':'交通示意 · 2026 年 12 月資料快照'}<br>
  <a href="https://data.gov.hk/en-data/dataset/mtr-data-routes-fares-barrier-free-facilities" target="_blank" rel="noopener">MTR Corporation · 港鐵</a> ·
  <a href="https://data.gov.hk/en-data/dataset/hk-td-tis_23-routes-fares-geojson" target="_blank" rel="noopener">Transport Department · 運輸署</a> ·

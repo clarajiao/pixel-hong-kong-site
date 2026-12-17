@@ -1,4 +1,25 @@
 'use strict';
+// Smooth the camera, keeping the hiker and the elevation cursor on the trail.
+// Equal-time samples give tight switchbacks the same weight as straight sections.
+function makeTrailCamera(pointAt,duration){
+ const steps=Math.ceil(duration/40),radius=32; // about 1.3 s on each side
+ const path=Array.from({length:steps+1},(_,j)=>pointAt(j/steps));
+ const weights=Array.from({length:radius*2+1},(_,j)=>(1-Math.cos(Math.PI*j/radius))/(2*radius));
+ const centres=path.map((_,j)=>{
+  let x=0,y=0;
+  for(let k=0;k<weights.length;k++){
+   const p=path[Math.max(0,Math.min(steps,j+k-radius))];
+   x+=weights[k]*p[0];y+=weights[k]*p[1];
+  }
+  return [x,y];
+ });
+ // Index by progress so a seek, resize or resume gives exactly the same view.
+ return f=>{
+  const u=f*steps,j=Math.min(steps-1,Math.floor(u)),a=centres[j],b=centres[j+1];
+  return [a[0]+(b[0]-a[0])*(u-j),a[1]+(b[1]-a[1])*(u-j)];
+ };
+}
+
 // Follow the same fraction of the polyline as the map. The chart is sampled
 // at equal intervals of that distance, not at equal numbers of vertices.
 function makeTrailGuide({t,name,i,escape,source}){

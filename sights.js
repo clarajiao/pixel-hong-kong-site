@@ -1,6 +1,12 @@
 'use strict';
 
-function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,open,changed,comparing}){
+function sightPhotoLicence(licence,t){
+ const version=licence.replace(/\/$/,'').split('/').pop();
+ return licence.endsWith('#Licensing')?t('公有領域','Public domain'):
+   (licence.includes('/zero/')?'CC0':licence.includes('/by-sa/')?'CC BY-SA':'CC BY')+' '+version;
+}
+
+function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,open}){
  const types={
   campus:['大學校園','Campuses','#257b76','M2 8l10-5 10 5-10 5z M6 11v6q6 4 12 0v-6M22 8v8'],
   city:['城市地標','City icons','#40588e','M3 21h18M5 21V9h6v12m0-13V3h8v18M8 12v1m0 3v1m7-10h1m-1 4h1m-1 4h1'],
@@ -13,7 +19,7 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
  };
  const regions=[['','全港','All'],['island','港島','HK Island'],['kowloon','九龍','Kowloon'],['nt','新界','New Territories'],['isles','離島','Islands']];
  const inRegion={
-  kowloon:'h2 stars mplus star clock palace west icc space hkmoa k11 temple ladies mongkok wts nanlian chilin garden kai-tak polyu',
+  kowloon:'h2 stars mplus star clock palace west icc space hkmoa k11 temple ladies mongkok wts nanlian chilin garden kai-tak hkbu polyu',
   nt:'cuhk hkust heritage chekung tenthousand railway wetland saikung eastdam sam-tung-uk',
   isles:'buddha disney ngong polin taio cheungchau lamma peng'
  };
@@ -40,11 +46,9 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
  const name=s=>t(s.zh,s.en),area=s=>t(s.area,s.areaEn);
  const symbol=s=>`<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" fill="none"><path d="${types[s.type][3]}"/></svg>`;
  const layer=document.createElement('div');
+ const bar=el('mapBar'),zoomTools=document.querySelector('.zoom'),player=el('radioPanel');
  layer.id='sightPins';markers.after(layer);
- const storage='phk.sights.1';
- let enabled=false;
- try{enabled=!comparing&&localStorage.getItem(storage)==='on'}catch{}
- let current=null,query='',category='',region='',listTop=0,results=guide,groups=[],signature='',obstacles=null;
+ let current=null,query='',category='',region='',listTop=0,results=guide,groups=[],signature='';
  let touring=false,spot=null,tripTop=0;
  const camera=guideCamera({frame,narrow,active,tray,wideFit:true,project:s=>s.point});
  function cameraFit(){
@@ -54,11 +58,8 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
   if(touring)return camera.fit(routeBounds,1.6,0,narrow()?8:28);
   camera.fit(results);
  }
- function toggle(value){
-  enabled=value;signature='';
-  if(!value){touring=false;spot=null;clearFilters()}
-  if(!comparing)try{localStorage.setItem(storage,enabled?'on':'off')}catch{}
-  changed();mark();
+ function reset(){
+  touring=false;current=spot=null;clearFilters();
  }
  function saveScroll(){
   if(!active()||current)return;
@@ -67,6 +68,7 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
  }
  function leave(){
   saveScroll();
+  camera.reset();
   current=spot=null;signature='';
   if(!results.length)clearFilters();
  }
@@ -75,28 +77,28 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
  }
  function trip(){
   saveScroll();
+  if(!current&&!touring)camera.remember();
   if(!touring)tripTop=0;
   touring=true;current=spot=null;signature='';
-  if(!enabled)toggle(true);
   if(active())render();else open();
   cameraFit();
  }
  function start(id){
   if(id==='south')return trip();
   saveScroll();
+  if(byId.has(id)&&!current&&!touring)camera.remember();
   spot=null;
   current=byId.get(id)||null;
   if(current&&!stops.includes(current))touring=false;
   if(current&&!touring&&!results.includes(current))clearFilters();
-  if(!enabled)toggle(true);
   if(active())render();else open();
-  cameraFit();
+  if(current)cameraFit();
  }
  function back(){
   if(spot){locate(null);return true}
   if(!current&&!touring)return false;
-  if(!current)touring=false;
-  current=null;render();cameraFit();return true;
+  if(current&&touring){current=null;render();cameraFit();return true}
+  touring=false;current=null;camera.back();render();mark();return true;
  }
  function drawPath(points,cls){
   const line=points.map(p=>screen(p).join(',')).join(' ');
@@ -115,12 +117,13 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
   }
   cameraFit();
  }
- function draw(meals){
-  layer.hidden=!enabled||hidden();
+ function draw(){
+  layer.hidden=hidden();
   if(layer.hidden){signature='';return []}
-  const key=[w,h,cx,cy,zoom,current?.id,touring,spot?.z,active(),language.english].join('/');
-  if(key===signature&&meals===obstacles)return groups;
-  signature=key;obstacles=meals;
+  const drawerOpen=app.classList.contains('drawer')&&!mapOnly;
+  const key=[w,h,cx,cy,zoom,current?.id,touring,spot?.z,active(),language.english,drawerOpen,bar.classList.contains('folded'),player.hidden].join('/');
+  if(key===signature)return groups;
+  signature=key;
   groups=[];
   const visible=touring?stops:results;
   const places=current?[current,...visible.filter(s=>s!==current)]:visible;
@@ -133,10 +136,20 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
    if(group)group.items.push(s);
    else groups.push({x,y,baseX:x,baseY:y,items:[s]});
   }
-  // Leave the restaurant targets accessible when the two layers are visible together.
-  // A leader connects a displaced sight to its true coordinate.
-  const taken=[...meals];
+  // Separate nearby sights and connect displaced pins to their true coordinates.
+  const taken=[];
   const [right,bottom]=touring&&!current?camera.padding():[0,0];
+  // A visible pin is the way back into a filtered guide after closing the list.
+  const controls=[];
+  if(!active()){
+   const nodes=[bar,zoomTools,player];
+   if(!mapOnly)nodes.push(document.querySelector('#top-nav .identity'),el('extras'),el('hkNow'));
+   if(drawerOpen)nodes.push(el('places-nav'));
+   for(const node of nodes){
+    const rect=node?.getBoundingClientRect();
+    if(rect?.width)controls.push(rect);
+   }
+  }
   for(const g of groups){
    let best=Infinity;
    for(let ring=0;ring<=5;ring++){
@@ -144,6 +157,7 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
      if(Math.max(Math.abs(a),Math.abs(b))!==ring)continue;
      const x=g.baseX+a*45,y=g.baseY+b*45,d=a*a+b*b;
      if(d>=best||ring&&(x<22||x>w-right-22||y<(right||bottom?115:49)||y>h-bottom-9))continue;
+     if(controls.some(r=>x>r.left-24&&x<r.right+24&&y>r.top-4&&y<r.bottom+47))continue;
      if(taken.some(p=>Math.abs(p.x-x)<43&&Math.abs(p.y-y)<43))continue;
      best=d;g.x=x;g.y=y;
     }
@@ -151,6 +165,7 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
    }
    taken.push(g);
   }
+  if(active()&&!current&&!touring)revealCoveredPin(groups,tray);
   layer.replaceChildren();
   if((touring&&!current)||current===lookout){
    layer.innerHTML=`<svg class="sightPath" aria-hidden="true">${!current?drawPath(coastLine,'coast'):''}${drawPath(climb,'ascent')}</svg>`;
@@ -167,14 +182,20 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
    else el.dataset.label=el.ariaLabel;
    const colour=local?'#983d63':seq||n>1?'#114e57':types[s.type][2];
    el.style.cssText=`left:${g.x}px;top:${g.y}px;--inkpin:${colour}`;
-   const dx=g.baseX-g.x,dy=g.baseY-g.y;
-   const line=dx||dy?`<span class="sightLeader" style="width:${Math.hypot(dx,dy)}px;transform:rotate(${Math.atan2(dy,dx)}rad)"></span>`:'';
    const face=local?i(s===entry?'hiker':'camera',19):seq|| (n===1?symbol(s):i('pin',17)+'<b>'+n+'</b>');
-   el.innerHTML=line+`<span class="sightFace">${face}</span>`;
+   el.innerHTML=`<span class="sightFace">${face}</span>`;
    return el;
   }));
+  drawGuideLeaders(layer,groups);
   return groups;
  }
+ // Recheck space once controls finish moving, without moving the map.
+ function reposition(){
+  if(!layer.hidden&&!active()){signature='';mark()}
+ }
+ zoomTools.addEventListener('transitionend',e=>{if(e.propertyName==='bottom')reposition()});
+ bar.addEventListener('transitionend',e=>{if(e.target===bar&&e.propertyName==='width')reposition()});
+ new ResizeObserver(reposition).observe(player);
  layer.onclick=e=>{
   const button=e.target.closest('[data-sight-pin]');
   if(!button)return;
@@ -238,10 +259,14 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
   const day=tourKeys.includes(key);
   results=guide.filter(s=>(!category||category===s.type)&&(!region||region===s.region)&&(!key||s.terms.some(term=>term.includes(key))||(day&&stops.includes(s))));
   signature='';
+  camera.nearby(results);
   el('sightCount').textContent=results.length+t(' 處',' sights');
+  el('sightCount').parentElement.disabled=!results.length;
   el('sightReset').hidden=!(query||category||region);
   const showTrip=(!key||day||results.some(s=>stops.includes(s)))&&(!region||region==='island')&&!category;
-  el('sightList').innerHTML=(showTrip?invitation():'')+results.map(row).join('')||`<button class="resetSights" data-clear-sights>${t('沒有符合的景點 · 清除篩選','No matches · Clear filters')}</button>`;
+  const rows=results.map(row);
+  if(showTrip)rows.splice(key?0:3,0,invitation());
+  el('sightList').innerHTML=rows.join('')||`<button class="resetSights" data-clear-sights>${t('沒有符合的景點 · 清除篩選','No matches · Clear filters')}</button>`;
  }
  function browse(){
   const opts=Object.entries(types).map(([id,labels])=>`<option value="${id}">${t(...labels)}</option>`).join('');
@@ -256,26 +281,40 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
   murray:['美利樓的故事','Murray House history','https://www.discoverhongkong.com/tc/place-to-go/travel.guide-murray-house.html'],
   twins:['漁護署 · 衞奕信徑第一段全程','AFCD · Full Wilson Trail section 1',trail.url],
   hku:['港大訪客安排','HKU visitor access','https://www.hku.hk/tc/campus-life/visit-hku'],
+  hkbu:['浸大校園地圖','HKBU campus map','https://www.hkbu.edu.hk/zh_hk/quick-links/campus-map.html'],
+  hkust:['科大校園地標','HKUST highlights','https://hkust.edu.hk/zh-hant/campus-highlights'],
+  polyu:['理大校園地圖','PolyU campus map','https://www.polyu.edu.hk/cdo/docdrive/Useful%20Information/CampusMap.pdf'],
   cuhk:['中大校園資訊','CUHK campus','https://www.cuhk.edu.hk/'],
   h2:['觀光城巴班次','Bus departures','https://www.hkcitysightseeing.com/faq'],
   john:['座堂歷史','Cathedral history','https://stjohnscathedral.org.hk/Page.aspx?id=110&lang=2']
  };
+ // Vertical focal points for the shallow, responsive photo strip.
+ const photoFocus={ifc:9,icc:4,clock:0,bank:22,buddha:8,wheel:8,disney:23,
+  golden:22,john:54,h2:43,monster:20,mongkok:80,ladies:44,west:80,kennedy:62,
+  'main-street':37,murray:40,temple:40,railway:43,park:65};
+ function cover(s){
+  const [by,url,licence]=sightImages[s.id];
+  const subject={cuhk:['合一亭','Pavilion of Harmony'],hkbu:['逸夫校園 · 2016','Shaw Campus · 2016'],twins:['赤柱半島','Stanley Peninsula'],'main-street':['赤柱海旁 · 2010','Stanley waterfront · 2010']}[s.id];
+  const label=sightPhotoLicence(licence,t);
+  const credit=escape((subject?t(...subject)+' · ':'')+by);
+  return `<figure><img alt="${escape(subject?t(...subject):name(s))} · ${t('實景','Photo')}" src="cards/sights/${s.id}.webp" style="object-position:50% ${photoFocus[s.id]??50}%">
+   <button class="shotJump" aria-controls="sightAngles">${i('camera',16)}${t('看機位','Photo tips')}${i('down',14)}</button>
+   <figcaption><a href="${escape(url)}" title="${credit}" target="_blank" rel="noopener">${credit}</a> · <a href="${escape(licence)}" target="_blank" rel="noopener">${label}</a></figcaption></figure>`;
+ }
  function details(s){
   const [x,y]=s.point;
   const distance=o=>Math.hypot(x-o.point[0],y-o.point[1]);
   const nearby=guide.filter(o=>o!==s).sort((a,b)=>distance(a)-distance(b)).slice(0,2);
   const {lat,lng}=guideCoordinates.coords(x,y);
   const map='https://www.google.com/maps/search/?api=1&query='+lat+','+lng;
-  const link=visits[s.id],pic=sightImages[s.id];
-  const subject={cuhk:['吐露港','Tolo Harbour'],twins:['赤柱半島','Stanley Peninsula'],'main-street':['赤柱海旁 · 2010','Stanley waterfront · 2010']}[s.id];
-  const caption=subject?t(...subject)+' · ':'';
-  const source=pic?`<figcaption>${caption}<a href="${escape(pic[1])}" target="_blank" rel="noopener">© ${escape(pic[0])}</a> · <a href="${escape(pic[2])}" target="_blank" rel="noopener">${pic[2].includes('/zero/')?'CC0':pic[2].includes('/by-sa/')?'CC BY-SA':'CC BY'}</a></figcaption>`:'';
+  const link=visits[s.id];
+  const school=campusSchools[s.id];
   return `<article class="sightDetail">
-    <figure><img alt="${escape(subject?t(...subject):name(s))} · ${pic?t('實景','Photo'):t('像素地圖','Pixel map')}" src="cards/sights/${s.id}.webp">
-     <button class="shotJump" aria-controls="sightAngles">${i('camera',16)}${t('看機位','Photo tips')}${i('down',14)}</button>${source}</figure>
+    ${cover(s)}
     <div class="sightTitle"><div><h3>${escape(name(s))}</h3><small>${escape(area(s))} · ${t(...types[s.type])}</small></div>
     <a href="${map}" target="_blank" rel="noopener" title="Google Maps" aria-label="Google Maps">${i('pin',21)}${i('next',13)}</a></div>
     <p class="sightHighlight"><b>${t('打卡','Highlight')}</b>${escape(t(s.note,s.noteEn))}</p>
+    ${school?`<button class="cu-enter" data-do="campus" data-campus="${s.id}">${i('map',20)}<span>${t('漫遊'+school.short+'校園','Explore '+school.en)}<small>${t(...school.intro)}</small></span>${i('next',18)}</button>`:''}
     ${shooting(s)}
     ${s.id==='h2'?`<button class="primary" data-do="tourH2">${i('bus')}${t('查看 H2 路線','Explore route H2')}${i('next',16)}</button>`:''}
     ${link?`<a class="sightLink" href="${link[2]}" target="_blank" rel="noopener">${t(...link)} ↗</a>`:''}
@@ -286,15 +325,15 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
   tray.dataset.tool='sights';tray.hidden=false;tray.scrollTop=0;
   const subpage=current||touring;
   tray.innerHTML=`<div class="tray-head">${subpage?tagged('sightBack','left',backLabel()):''}
-    <h2>${touring&&current?tourTitle():t('景點地圖','Sights')}</h2>${subpage?'':`<small id="sightCount" aria-live="polite"></small><button id="sightReset" data-clear-sights hidden>${t('重設','Reset')}</button>`}
+    <h2>${touring&&current?tourTitle():t('景點地圖','Sights')}</h2>${subpage?'':guideFitButton('sightCount',i,t)+`<button id="sightReset" data-clear-sights hidden>${t('重設','Reset')}</button>`}
     <button data-do="exit" class="showPins" title="${t('收起清單，保留景點標記','Keep sight pins on the map')}">${i('map',16)}${t('地圖','Map')}</button>
     ${tagged('hideSights','close',t('關閉景點圖層','Hide sights'))}</div>`+(current?details(current):touring?dayTrip():browse());
   if(current)return;
   if(touring){el('southTrip').scrollTop=tripTop;return}
   const input=el('sightFilter'),select=el('sightType');
   input.value=query;select.value=category;
-  input.oninput=()=>{query=input.value;listTop=0;filter();cameraFit()};
-  select.onchange=()=>{category=select.value;listTop=0;filter();cameraFit()};
+  input.oninput=()=>{query=input.value;listTop=0;filter();mark()};
+  select.onchange=()=>{category=select.value;listTop=0;filter();mark()};
   filter();el('sightList').scrollTop=listTop;
  }
  tray.addEventListener('click',e=>{
@@ -307,6 +346,7 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
    return;
   }
   if(b.dataset.do==='sightBack')return back();
+  if(b.dataset.do==='guideFit')return cameraFit();
   if(b.hasAttribute('data-south')){
    trip();
    if(b.hasAttribute('data-return'))el('southTrip').scrollTop=el('southTrip').scrollHeight;
@@ -320,7 +360,7 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
   if(b.hasAttribute('data-clear-sights'))clearFilters();
   else if(b.hasAttribute('data-region')){region=b.dataset.region;listTop=0}
   else return;
-  render();cameraFit();
+  render();mark();
   if(!e.detail)tray.querySelector('.sightAreas [aria-pressed=true]').focus();
  });
  function lookup(q){
@@ -329,5 +369,6 @@ function makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,active,hidden,
   if(tourKeys.includes(key))return [{id:'south',zh:'先海後山 · 港島南一日遊',en:'Sea to hills · South Island day trip'}];
   return guide.filter(s=>s.terms.some((term,k)=>(k===0||k===1||k===4||k>=7)&&term.includes(key))).slice(0,4);
  }
- return {enabled:()=>enabled,toggle,start,trip,back,render,leave,draw,lookup,padding:camera.padding,refit:cameraFit};
+ return {reset,start,trip,back,render,leave,draw,lookup,padding:camera.padding,
+  refit(){if(!current&&!touring)return false;cameraFit();return true}};
 }
