@@ -1,6 +1,10 @@
 'use strict';
 (()=>{
 const icons={
+ bridge:'<path d="M2 16h20M5 21V5m14 16V5M2 7c1 0 2-1 3-2q7 13 14 0l3 2M9 11v5m6-5v5"/>',
+ tent:'<path d="m10 3 11 17H3L14 3M8 20l4-7 4 7"/>',
+ beach:'<path d="M3 10q4-11 14-5 4 3 4 9L3 10Zm6 1q2-6 6-7 2 3 0 8m-3 0-2 8m-7 0q4-2 9 0t9 0"/>',
+ shrine:'<path d="M3 10q6-1 9-6 3 5 9 6M3 10h18M5 13h14M6 13v7m12-7v7m-8 0v-4h4v4M3 20h18"/>',
  hike:'<path d="M2 19 10 5l8 14ZM13 10l3-5 6 14h-4M7 11l3 2 3-2"/>',
  hiker:'<circle cx="13" cy="4" r="2"/><path d="m4 21 5-7 2-6 5 5h4M9 14l5 2 1 5M19 10l-2 11M7 7l-2 6"/>',
  food:'<path d="M3 3v5a4 4 0 0 0 8 0V3M7 3v18M20 3c-3 1-5 6-5 10h5M20 3v18"/>',
@@ -68,8 +72,15 @@ const railNames=trains.names;
 const XY=r=>r.slice(2,4);
 const points=id=>entries.get(id).slice(3,5);
 const sceneIds=['centralpier','star','wan','p1669','cwb','northpoint','mongkok','jordan','yaumatei','shatin','cheungchau','taio','airport','buddha'];
-const journeyModes=[['ferry','boat','渡輪','Ferry'],['mtr','map','港鐵','MTR'],['tram','tram','電車','Tram'],['bus','bus','巴士','Bus']];
-const actions=[['browse','compass','探索','Explore'],['routes','tram','交通','Transit'],['food','food','美食','Food'],['sights','pin','景點','Sights'],['hike','hike','行山','Hiking'],['photo','camera','取景','Photo'],['book','book','手帳','Journal']];
+let outdoorTab='trails';
+const outdoorModes=[['trails','hike','行山','Hiking'],['camps','tent','露營','Camping'],['beaches','beach','沙灘','Beaches']];
+function extraMode(){
+ if(tool!=='routes'||ride)return '';
+ if(transport==='skywalk')return 'skywalk';
+ return transport==='hike'&&outdoorTab!=='trails'?outdoorTab:'';
+}
+const journeyModes=[['ferry','boat','渡輪','Ferry'],['mtr','map','港鐵','MTR'],['tram','tram','電車','Tram'],['bus','bus','巴士','Bus'],['skywalk','bridge','天橋','Skywalks']];
+const actions=[['browse','compass','探索','Explore'],['routes','tram','交通','Transit'],['food','food','美食','Food'],['sights','pin','景點','Sights'],['hike','hike','戶外','Outdoors'],['photo','camera','取景','Photo'],['book','book','手帳','Journal']];
 const params=new URLSearchParams(location.search);
 // Local-only UI study. Previewing a layer must not change the visitor's saved map.
 const layerVariant=['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&/^[ABC]$/.test(params.get('variant')||'');
@@ -291,7 +302,7 @@ function closeTool(){
  const wasPadded=window.exploreMap.padding().some(Boolean);
  if(tool==='food')food.leave();
  if(tool==='sights')sights.leave();
- if(tool==='routes')outdoors.reset();
+ if(tool==='routes'){outdoors.reset();extras.reset();outdoorTab='trails'}
  const returnNav=tool==='camera'&&cameraNav;
  routePadding=[0,0];
  tool='';route=null;lineOverlay=false;modeDrag=false;
@@ -489,9 +500,11 @@ function nearestService(table){
  return callsAt(transitKey())?transitKey():Object.keys(table.routes).find(callsAt)||transitKey();
 }
 function setMode(k,keep=false){
- if(k!==transport)routePadding=[0,0];
+ if(k!==transport){routePadding=[0,0];extras.reset();outdoorTab='trails'}
  transport=k;lineOverlay=k==='mtr';route=null;pointPick='from';tray.scrollTop=0;
- if(k==='ferry'||k==='hike'){
+ if(extraMode()){
+  routePadding=[0,0];
+ }else if(k==='ferry'||k==='hike'){
   route=outdoors.route(k);
   if(k==='ferry'&&route)route.mid=midSailing(route.pts);
  }else if(k==='mtr'){
@@ -560,7 +573,8 @@ function populateOptions(q=''){
 }
 function transitPanel(){
  const k=transport;
- let html=tabs(journeyModes,k);
+ let html=k==='hike'?tabs(outdoorModes,outdoorTab):tabs(journeyModes,k);
+ if(extraMode())return extras.render(html);
  if(k==='ferry'||k==='hike')return outdoors.render(k,html);
  if(k==='mtr'){
    html+=`<div class="mtr-form">${stationMenu('from',start)}${stationMenu('to',end)}${tagged('swap','swap',t('對調','Swap'))}</div>
@@ -654,7 +668,8 @@ function pickLine(x,y,items){
 function mapRoutes(){
  dots=[];
  if(!ride)vehicle.hidden=true;
- if(!route&&!lineOverlay){
+ const sky=extraMode()==='skywalk';
+ if(!route&&!lineOverlay&&!sky){
   if(netActive){pen.clearRect(0,0,w,h);netActive=false;net.hidden=true}
   return;
  }
@@ -663,6 +678,7 @@ function mapRoutes(){
    net.width=Math.round(w*dpr);net.height=Math.round(h*dpr);
  }
  pen.setTransform(dpr,0,0,dpr,0,0);pen.clearRect(0,0,w,h);
+ if(sky)return extras.draw(pen);
  if(route?.items){
    const items=route.items;
    const stroke=items.length>15?2.4:items.length>3?3:4;
@@ -711,9 +727,14 @@ function mapRoutes(){
    if(route.labels)plotStations(route.labels.map((row,j)=>[j,row]),[0,route.labels.length-1]);
  }
 }
+view.addEventListener('pointermove',e=>{
+ if(extraMode()==='skywalk'&&!e.buttons&&e.pointerType==='mouse')extras.hit(...coords(e),false);
+});
+view.addEventListener('pointerleave',()=>extras.unhover());
 view.addEventListener('click',e=>{
  if(ride||modeDrag||e.target.closest('button,.zoom,a'))return;
  const [x,y]=coords(e);
+ if(extraMode()==='skywalk')return extras.hit(x,y,true);
  if(route?.items)return pickLine(x,y,route.items);
  if(!dots.length)return;
  const d=([u,v])=>Math.hypot(x+w/2-u,y+h/2-v);
@@ -1651,6 +1672,7 @@ async function exportPNG(share){
  }
 }
 function openTransit(k,keep=false){
+ if(k==='hike'){outdoorTab='trails';extras.reset()}
  if(tool!=='routes'){transport=k;open('routes')}
  setMode(k,keep);
 }
@@ -1734,7 +1756,12 @@ function onButton(btn,keyboard){
  if(ride?.guide&&tripControl(a,btn))return;
  if(a==='pickRoute')return outdoors.choose(btn.dataset.mode,btn.dataset.route,btn.dataset.back==='true');
  if(a==='board')return outdoors.choose('ferry','7030',anchor.dataset.id==='star');
- if(tool==='routes'&&outdoors.handle(btn,transport,route))return;
+ if(tool==='routes'&&transport==='hike'&&outdoorModes.some(([id])=>id===a)){
+   if(outdoorTab===a)return;
+   extras.reset();outdoors.reset();outdoorTab=a;return setMode('hike',true);
+ }
+ if(extraMode()&&extras.handle(btn))return;
+ if(tool==='routes'&&!extraMode()&&outdoors.handle(btn,transport,route))return;
  if(a==='exit'){if(ride)stopRide(false);else closeTool();return}
  if(a==='like'){
    const id=anchor.dataset.id;
@@ -1827,7 +1854,7 @@ function escapeTool(){
  if(tool==='food'&&food.back())return true;
  if(tool==='sights'&&sights.back())return true;
  if(ride){stopRide(false);return true}
- if(tool==='routes'&&outdoors.back(transport))return true;
+ if(tool==='routes'&&(extraMode()?extras.back():outdoors.back(transport)))return true;
  if(tool){closeTool();return true}
  if(!mapOnly&&app.classList.contains('drawer')){app.classList.remove('drawer');followMusic();return true}
  return false;
@@ -1847,15 +1874,16 @@ window.exploreMap={
    return true;
  },
  guideMarks,
- searchSights:q=>food.picking()?[]:[...campus.lookup(q),...sights.lookup(q)],
- openSight:id=>id.startsWith('cu:')?campus.visit(id.slice(3)):sights.start(id),
+ searchSights:q=>food.picking()?[]:[...campus.lookup(q),...sights.lookup(q),...extras.lookup(q)],
+ openSight:id=>id.startsWith('out:')?goOutdoor(id):id.startsWith('cu:')?campus.visit(id.slice(3)):sights.start(id),
  refit(){
    if(tool==='sights')return sights.refit();
+   if(extraMode())return extras.refit();
    if(ride?.guide){ride.refit();return true}
    if(!ride&&route&&!route.items&&(route.key==='ferry'||route.key==='hike')){frameRoute(route.pts);return true}
    return false;
  },
- move,escape:escapeTool,interrupt,padding:()=>tool==='food'?food.padding():tool==='sights'?sights.padding():routePadding,
+ move,escape:escapeTool,interrupt,padding:()=>tool==='food'?food.padding():tool==='sights'?sights.padding():extraMode()?extras.padding():routePadding,
  beforeJump(){manualPlace='';if(ride)stopRide(false);if(tool&&tool!=='camera')closeTool()},
  jump(id){
    if((districts.has(id)&&id!=='R')||scopes.some(b=>b.dataset.scope===id))tab='areas';
@@ -1879,7 +1907,15 @@ const guideHidden=()=>!!ride||tool==='routes'||tool==='book'||tool==='camera';
 const food=makeFoodMap({t,i,escape,tagged,tray,screen,frame,narrow,notify,
  active:()=>tool==='food',hidden:()=>selectedGuide!=='food'||guideHidden(),
  open:()=>open('food'),changed:renderTools});
-const sights=makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,
+function goOutdoor(id){
+ const [,section,place]=id.split(':');
+ outdoors.reset();extras.reset();
+ if(tool!=='routes'){transport='hike';open('routes')}
+ transport='hike';outdoorTab=section;setMode('hike',true);
+ if(place)extras.visit(place);
+}
+const extras=makeMapExtras({t,i,escape,tagged,tray,screen,frame,narrow,panel,mode:extraMode,refresh:renderPanel,redraw:mapRoutes});
+const sights=makeSightMap({t,i,escape,tagged,tray,screen,frame,narrow,extras,
  active:()=>tool==='sights',hidden:()=>selectedGuide!=='sights'||guideHidden(),
  open:()=>open('sights')});
 const campus=makeCampus({t,i,escape,screen,frame,
@@ -1905,6 +1941,9 @@ app.classList.toggle('drawer',!narrow());
 shell();mark();move();
 if(!location.hash){
  if(params.has('campus'))campus.visit(params.get('campus'));
+ else if(params.get('transit')==='skywalk')openTransit('skywalk',true);
+ else if(['camps','beaches'].includes(params.get('outdoor')))goOutdoor('out:'+params.get('outdoor'));
+ else if(['temples','museums','galleries','reuse'].includes(params.get('sights')))sights.collection({temples:'temple',museums:'museum',galleries:'gallery',reuse:'reuse'}[params.get('sights')]);
  else if(params.has('hike'))outdoors.choose('hike',params.get('hike'));
  else if(params.has('ferry'))outdoors.choose('ferry',params.get('ferry'))||outdoors.choose('ferry','all');
  else if(params.get('sights')==='1')sights.start();

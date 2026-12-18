@@ -358,10 +358,10 @@ function search(){
  const total=rows.length+sights.length;
  el('matches').textContent=language.count(total,!!q);
  if(!total){const p=document.createElement('p');p.textContent=language.english?'No matching places. Try a nearby neighbourhood or landmark.':'找不到這個地點，試試附近的街區或地標。';results.append(p)}
- for(const {id,zh,en,school} of sights){
+ for(const {id,zh,en,school,categoryLabel} of sights){
    const button=document.createElement('button'),label=document.createElement('span'),type=document.createElement('em');
    label.textContent=language.english?en:zh;
-   type.textContent=school?(language.english?school.en:school.short):(language.english?'Sights':'景點');
+   type.textContent=categoryLabel?categoryLabel:school?(language.english?school.en:school.short):(language.english?'Sights':'景點');
    button.append(label,type);button.dataset.sightResult=id;
    button.onclick=()=>{find.close();window.exploreMap.openSight(id)};
    results.append(button);

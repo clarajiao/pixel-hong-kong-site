@@ -1398,3 +1398,122 @@ progress{accent-color:#017e6b;height:7px;width:100%}
  .shooting h4,.shooting strong{font-size:13px}
  #tray .shotLocate{font-size:11px;padding:0 6px}
 }
+
+/* Footbridge, temple and outdoor guides */
+#tray .switches:has([data-do=skywalk]){gap:2px}
+#tray .switches:has([data-do=skywalk]) button:lang(en){font-size:12px;padding-inline:1px}
+#tray .switches:has([data-do=camps]) button{flex-direction:row;height:40px}
+#tray .switches:has([data-do=camps]) svg{width:18px;height:18px}
+#templeCount{font-size:12px;color:var(--soft);margin:0 0 6px}
+#tray .tray-head h2:has(button){display:flex;align-items:center;gap:10px}
+#tray:has(.siteList){display:flex;flex-direction:column;overflow:hidden}
+#tray:has(.siteList)>:not(.siteList){flex:none}
+.siteList{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:55px}
+.siteRow,.walkStory,.walkSteps button{width:100%;justify-content:space-between;text-align:left;white-space:normal;border-radius:13px;padding:10px 6px;line-height:1.36;font-size:15px;gap:10px;overflow-wrap:anywhere}
+.siteRow+.siteRow{border-top:1px solid #184d4c14}
+.siteRow:hover,.walkStory:hover,.walkSteps button:hover{background:#fffc}
+.siteRow span:nth-child(2),.walkSteps button span,.walkStory span{flex:1}
+.siteRow small,.walkSteps small{font-size:12px;color:var(--soft);font-weight:500;display:block;margin-top:3px}
+.siteRow svg,.walkStory svg,.walkSteps svg,.walkStory small{flex:none}
+#tray .siteFilters select{flex:1;padding-inline:7px;font-size:13px;width:0}
+#tray .siteFilters button{gap:5px;height:36px;font-size:13px;white-space:nowrap;flex:none;color:var(--teal);border-radius:11px;background:#ffffff94;padding:0 9px}
+.siteList .showMore{width:100%;color:var(--teal);height:42px;gap:7px}
+.walkStories{background:#ffffff9c;padding:10px;border-radius:16px;margin-block:4px 8px}
+.walkStories h4,.walkKey,.walkKey span{display:flex;align-items:center;gap:6px}
+.walkStories h4{margin:0 5px 4px;color:var(--teal);font-size:13px}
+.walkStory{padding-block:8px;font-size:14px;gap:5px}
+.walkStory small{color:var(--soft);font-size:12px}
+.walkKey{gap:14px;margin-block:8px;font-size:13px;font-weight:620}
+.walkKey small{margin-left:auto;color:var(--soft);font-size:12px;font-weight:500}
+.walkKey span:before{content:"";width:20px;height:5px;border:1.5px solid #103942;border-radius:9px;background:#ffdc50}
+.walkKey span:nth-child(2):before{background:#ff9464}
+.walkIndoor span:nth-child(2):before{background:#6fffe0}
+.walkSteps b{display:grid;place-items:center;background:#103942;color:white;width:25px;height:25px;border-radius:50%;font-size:13px}
+.walkSteps button[aria-pressed=true]{background:white;color:var(--teal)}
+.walkSteps button[aria-pressed=true] b{background:var(--teal)}
+.siteArticle{font-size:14px;overflow-wrap:anywhere;line-height:1.55}
+.siteArticle .sightTitle{gap:11px;margin:6px 0 12px}
+.siteArticle .sightTitle div{flex:1}
+.siteArticle .sightTitle button{height:38px;width:38px;color:var(--teal);border-radius:50%;background:#006e6212}
+.siteArticle h3{line-height:1.3}
+.siteArticle dl{padding:4px 13px;border-radius:15px;background:#fff9;margin:14px 0}
+.siteArticle dl div{display:flex;padding:9px 0;gap:10px}
+.siteArticle dl div+div{border-top:1px solid #17424518}
+.siteArticle dt{flex:none;font-size:13px;color:var(--soft);width:25%}
+.siteArticle dd{margin:0;font-weight:650}
+.siteArticle .siteNote{font-size:13px;color:var(--soft);line-height:1.6;margin:12px 0}
+.siteLinks{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
+.siteLinks .sightLink,.siteArticle .sightLink{margin:0;font-size:13px}
+@media(max-width:950px),(max-height:605px){
+ #tray:has(.siteList) .tray-head,#tray:has([data-do=trails]) .tray-head{margin-bottom:5px}
+ #tray:has(.siteList) .switches,#tray:has([data-do=trails]) .switches{margin:3px 0 7px;padding:3px}
+ #tray .switches:has([data-do=skywalk]) button,#tray .switches:has([data-do=camps]) button{height:33px}
+ #tray .switches:has([data-do=skywalk]) button:lang(en){font-size:11px}
+ #tray .switches:has([data-do=skywalk]) button:lang(en) svg{display:none}
+ #tray .siteFilters{margin:5px 0;gap:5px}
+ #tray .siteFilters :is(button,select){height:33px;font-size:12px;padding-inline:4px}
+ .siteRow{padding-block:8px}
+ .walkKey{margin-block:3px;font-size:12px}
+ #tray .sightAreas button{padding-inline:4px;font-size:12px}
+ #tray .sightAreas button:lang(en){font-size:11px;padding-inline:3px}
+}
+@media(max-height:715px){
+ #app #tray:has(.siteList){display:block;overflow:auto}
+ .siteList{overflow:visible}
+ #app #tray:has([data-do=trails],.siteList){max-height:min(58dvh,calc(100dvh - 120px))}
+}
+@media(max-height:450px) and (orientation:landscape){
+ #app #tray:has([data-do=trails],.siteList){max-height:calc(100dvh - 94px)}
+}
+#templeCount:not([hidden]){display:flex;justify-content:space-between;align-items:center;margin:0 0 3px;padding-left:4px;font-weight:600}
+#templeCount button{gap:4px;font-size:12px;min-height:27px;color:var(--teal);border-radius:9px;padding-inline:6px}
+#directoryStart{padding:10px 7px;margin:5px 0;font-size:14px;background:#ffffff78;border-radius:10px}
+@media(max-width:760px){
+ #app[data-bar=tools] #mapBar:not(.folded) .barItem[data-do=hike]:lang(en){flex-grow:1.27}
+}
+@media(max-width:360px){
+ #app[data-bar=tools] #mapBar:not(.folded) .barItem:lang(en){padding-inline:0}
+ #app[data-bar=tools] #mapBar:not(.folded) .barItem[data-do=hike]:lang(en){flex-grow:1.31}
+ #app[data-bar=tools] #tray:has(.siteList,#sightList,#wayList){max-height:57dvh}
+ #tray .switches [data-do=skywalk]:lang(en){flex-grow:1.2}
+}
+
+/* Cultural collections share the current map and regional filter. */
+.sightCollections{display:flex;gap:5px;flex:none;margin-top:10px}
+#tray .sightCollections button{flex:1 0 auto;min-height:34px;padding:0 5px;gap:4px;white-space:nowrap;border-radius:11px;color:#155653;background:#fff9;border:1px solid #12635422;font-size:13px}
+#tray .sightCollections svg{width:16px;height:16px}
+#tray .sightCollections button:hover:not([aria-pressed=true]){background:#fff}
+#tray .sightCollections button[aria-pressed=true]{color:white;background:#066c60}
+#tray .sightCollections button:lang(en){font-size:12px;padding-inline:3px}
+#tray .sightCollections button:lang(en) svg{display:none}
+#tray .sightAreas{margin:5px 0 8px}
+#tray .sightAreas button{color:#365b60}
+#tray .sightAreas [aria-pressed=true]{background:#0c6c6218;color:#005852}
+#tray .cultureThumb{width:59px;height:48px;object-fit:cover;border-radius:10px;flex:none;box-shadow:0 0 0 1px #1638330d}
+#tray .sightTitle>div{min-width:0;flex:1}
+#tray .sightTitle .cultureSite{width:auto;min-height:36px;height:auto;padding:7px 11px;font-size:13px;font-weight:750;text-decoration:none;background:#006b60;color:#fff;white-space:nowrap}
+#tray .cultureSite:hover{background:#004c47}
+#tray .sightTitle:has(.cultureSite){gap:6px}
+#tray .cultureSite+a{width:36px;height:36px}
+#tray .cultureSite+a svg:last-child{display:none}
+@media(max-width:396px){
+ .sightCollections{margin-top:6px;gap:4px}
+ #tray .sightCollections button{font-size:12px;min-height:31px;padding-inline:3px}
+ #tray .sightCollections button:lang(en){font-size:11px}
+ #tray .sightTitle .cultureSite{font-size:12px;padding-inline:9px}
+}
+@media(max-width:354px),(max-height:570px){
+ #tray .sightCollections button svg{display:none}
+ #tray .sightCollections button{font-size:12px;min-height:29px}
+ #tray .sightAreas{margin-block:3px}
+}
+
+@media(max-height:480px) and (orientation:landscape) and (max-width:655px){
+ #tray .sightCollections{gap:2px;margin-top:5px}
+ #tray .sightCollections button:lang(en){font-size:10px;padding-inline:1px;letter-spacing:-.15px}
+ #app[data-bar=tools] #mapBar:not(.folded) .barItem:lang(en) span{transform:scaleX(.77)}
+ #tray:has(#sightList) .tray-head{margin-bottom:5px}
+ #tray #sightList [data-sight]{padding:6px 3px;gap:6px}
+ #tray #sightList [data-sight] strong{font-size:13px}
+ #tray #sightList .cultureThumb{width:43px;height:39px}
+}

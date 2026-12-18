@@ -151,7 +151,7 @@ function makeOutdoors({t,name,i,escape,tagged,panel,tray,ferry,open,fit,preview,
     ${i('search',17)}<input type="search" id="wayQuery" autocomplete="off" aria-label="${prompt}" placeholder="${prompt}" value="${escape(query)}">
    </div><div class="seaFilters">${filters.map(([key,v])=>`<button data-group="${key}" aria-pressed="${key===group}">${v}</button>`).join('')}</div>
    <div class="seaHeading">${t('選擇航線','Choose a route')}${guideFitButton('wayCount',i,t)}</div><div id="wayList" class="wayList seaList"></div>`);
-  else panel(t('選行山路線','Choose a trail'),`<div class="waySearch">
+  else panel(t('戶外','Outdoors'),tabs+`<div class="waySearch">
     <input type="search" id="wayQuery" autocomplete="off" aria-label="${prompt}" placeholder="${prompt}" value="${escape(query)}">
    </div><div class="wayFilters">${select('wayGroup',hike?t('所有地區','All areas'):t('所有航線','All services'),options,group)}
    ${select('wayLevel',t('所有難度','All levels'),levels,level)}${guideFitButton('wayCount',i,t)}</div><div id="wayList" class="wayList"></div>`);
